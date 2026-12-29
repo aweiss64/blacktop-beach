@@ -140,7 +140,8 @@ const T = { // tuning knobs
   dribble: 1.28, dribbleRun: .10,                // bounces per second standing, plus this per m/s
   swipeTime: .30, swipeCool: .65, swipeSlow: .35, swipeReach: 1.5,
   shotClock: 24, reboundClock: 14,
-  contestRange: 2.0,                             // how close a defender has to be to bother a shot
+  contestRange: 2.0, guardFar: 3.2, guardNear: .9, // jump range; and where a defender starts to bother a shot, and bothers it most
+  guardStand: .8, guardJump: .35,                  // how much of a full contest standing close is worth, and what a jump adds
   jump: 3.6, landTime: .5, landSpeed: .3,        // spacebar jump: 0.73 s in the air, then a slow recovery
   blockEarly: .26, blockRange: 1.2,              // jump this long before the ball leaves, this close, and it's a block
   sprintTime: 5, regenTime: 6, regenDelay: .4, tired: 1.5,   // seconds: full bar, full refill, pause before refill, penalty when emptied
@@ -160,7 +161,7 @@ const METER={
   float:{jump:.22, v:3.05, green:.55, end:.78, size:.85},
   ft:   {jump:9,   v:0,    green:.72, end:1.02,size:1}};
 /* half the green, in seconds, by distance from the hoop in metres; ftGreen is for free throws */
-const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, THREE=1.5, STEPGREEN=.040, SMOTHER=.65; // THREE: green multiplier behind the arc. STEPGREEN: step-backs, from any distance. // SMOTHER: share of the green that perfect defense takes away
+const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, THREE=1.5, STEPGREEN=.028, SMOTHER=.75, MINGREEN=.011; // THREE: green multiplier behind the arc. STEPGREEN: step-backs, from any distance. // SMOTHER: share of the green that perfect defense takes away
 const LEVELS = [ // sd: how far off its shot timing is, in seconds; hop: chance to jump at a shot; dj: chance to jump at a dunk
   {name:'Rookie', move:.84, react:.30, steal:.45, swipe:.45, sd:.12, reb:[2.2,2.9], grab:[.35,.65], hop:.15, dj:.35, dunk:.74},
   {name:'Pro',    move:.94, react:.20, steal:.70, swipe:.85, sd:.085, reb:[2.5,3.2], grab:[.2,.42], hop:.28, dj:.55, dunk:.84},
@@ -281,15 +282,15 @@ function begin(i,kind){
 const inRange=(p,o)=>hyp(p.x-o.x,p.z-o.z)<=T.contestRange;
 /* how well a shot is defended, 0 (open) to 1 (smothered): close, in front, hands up or in the air */
 function contestOf(s){
-  if(s.kind==='ft')return 0;const p=S.p[s.i],o=S.p[1-s.i],g=gapOf()||.01;if(g>T.contestRange)return 0;
+  if(s.kind==='ft')return 0;const p=S.p[s.i],o=S.p[1-s.i],g=gapOf()||.01;if(g>T.guardFar)return 0;
   const h=hoopD(p)||1,ahead=((o.x-p.x)*(HX-p.x)+(o.z-p.z)*(HZ-p.z))/(g*h),front=clamp((ahead+.6)/1.1,.35,1);
-  return clamp((clamp((T.contestRange-g)/1.2,0,1)*(o.land>0?.35:.65)+(o.y>.08?.4:0))*front,0,1);
+  return clamp((clamp((T.guardFar-g)/(T.guardFar-T.guardNear),0,1)*(o.land>0?.4:T.guardStand)+(o.y>.08&&g<T.contestRange?T.guardJump:0))*front,0,1);
 }
 function greenHalf(s){ // half the green window, in seconds
   const K=METER[s.kind];if(s.kind==='ft')return FTGREEN;const d=hoopD(S.p[s.i]);let w=GREEN[0][1];
   for(let k=1;k<GREEN.length;k++){const[a,x]=GREEN[k-1],[b,y]=GREEN[k];if(d>a)w=lerp(x,y,clamp((d-a)/(b-a),0,1))}
   w=s.kind==='step'?Math.min(w,STEPGREEN):w*K.size*(s.pts>1?THREE:1);
-  return w*(1-SMOTHER*contestOf(s));
+  return Math.max(MINGREEN,w*(1-SMOTHER*contestOf(s)));
 }
 /* online, every key acts a few ticks after it is pressed; the meter counts from when you really let go */
 const keyLag=s=>S.online&&!isCpu(S.p[s.i])?LAG*DT:0;
@@ -585,7 +586,7 @@ function movePlayer(p,dt){
     if(!shooting&&sp>.8&&S.phase==='live'){const c=(p.vx*fx+p.vz*fz)/sp;if(c>-.25||S.needClear){const w=clamp(sp/3,0,1)*(S.needClear?1.6:1.1);fx+=p.vx/sp*w;fz+=p.vz/sp*w}}
   }else{const tx=b.holder>=0?lerp(o.x,b.x,.5):b.x,tz=b.holder>=0?lerp(o.z,b.z,.5):b.z;fx=tx-p.x;fz=tz-p.z;if(auto&&S.next==='ft'){fx=hx;fz=hz}}
   {const w=shooting?17:11.5,e=hyp(fx,fz)>.05?clamp(angd(p.f,Math.atan2(fx,fz)),-1.6,1.6):0;p.fv=(p.fv||0)+(e*w*w-2*w*(p.fv||0))*dt;p.f+=p.fv*dt} // spring turn: eases in and out
-  const cont=S.phase==='live'&&(p.jumped||S.shot&&S.shot.i===o.i&&METER[S.shot.kind]&&b.holder===o.i&&S.phase==='live'&&inRange(p,o));
+  const cont=S.phase==='live'&&(p.jumped||S.shot&&S.shot.i===o.i&&METER[S.shot.kind]&&b.holder===o.i&&S.phase==='live'&&gapOf()<2.4);
   p.contest+=((cont?1:0)-p.contest)*(1-Math.exp(-14*dt));
 }
 function collide(){
@@ -1289,7 +1290,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='11',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='12',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 const N={on:false,room:null,id:'',opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[new Map,new Map],rseq:0,conf:0,adv:0,radv:0,snaps:new Map,seen:new Set,ev:[],lastN:null,sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK'.split(','),
   BKEY='x,y,z,vx,vy,vz,state,holder,mode,last,ph,side,sideT,blend,gx,gy,gz,made,pts,ft,touched,scored,bt,sn,sf,ox,oz,ties,tip,lt,carry'.split(','),
@@ -1391,7 +1392,7 @@ function meter(){
   show('meter',i>=0);if(i<0||!lastVP)return;
   let pos,lo,hi,t='',u='';
   if(mineNow){const K=METER[s.kind],w=greenHalf(s),from=barFrom(s),span=K.end-from;pos=clamp((s.t-from)/span,0,1);lo=(K.green-w-from)/span;hi=(K.green+w-from)/span}
-  else{({pos,lo,hi}=q);t=GRADE[q.g];u=q.ct>.6?'Smothered':q.ct>.2?'Contested':'Open'}
+  else{({pos,lo,hi}=q);t=GRADE[q.g];u=q.ct>.85?'Smothered':q.ct>.6?'Tight defense':q.ct>.2?'Contested':'Open'}
   pos=Math.min(1,pos/hi);lo/=hi;hi=1; // the bar ends where the green ends: full means too late
   $('mb').style.visibility=i===ME?'':'hidden';$('meter').className=!mineNow&&q.g===0?'g':'';
   $('mf').style.transform=`scaleY(${pos})`;$('mk').style.bottom=pos*100+'%';$('mg').style.bottom=lo*100+'%';$('mg').style.height=(hi-lo)*100+'%';
