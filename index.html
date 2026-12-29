@@ -68,6 +68,7 @@ h1{font-size:clamp(44px,8vw,76px);line-height:.92;margin:0 0 12px;font-weight:80
 dl{margin:24px 0 0!important;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0 0 20px;align-items:baseline}
 dt{white-space:nowrap}dd{margin:0}
 kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-block;border:2px solid var(--chalk);border-radius:4px;padding:3px 7px;min-width:28px;text-align:center}
+#menu #ver{font-size:16px;opacity:.75;margin:0 0 14px}
 #lv{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 #lv button{background:none;border:2px solid #fbf7ec88;border-radius:5px;min-height:44px;padding:0 16px;font-weight:600;font-size:19px}
 #lv button[aria-pressed=true]{background:var(--chalk);color:var(--tar);border-color:var(--chalk)}
@@ -101,6 +102,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
   <p id="sub">First to 11, ones and twos. Give up a bucket and you get the ball. Once you have 4 points, your makes keep it.</p>
   <div id="lv" role="group" aria-label="Difficulty"><button data-l="0">Rookie</button><button data-l="1">Pro</button><button data-l="2">Legend</button></div>
   <div class="row"><button id="go">Play the CPU</button><button id="fr" class="alt">Play a friend</button><button id="lv2" class="alt" hidden>Leave game</button></div>
+  <p id="ver"></p>
   <div id="lob" hidden>
     <label for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" spellcheck="false">
     <p id="ls" role="status" style="margin:14px 0 0"></p>
@@ -291,10 +293,11 @@ function greenHalf(s){ // half the green window, in seconds
 }
 /* online, every key acts a few ticks after it is pressed; the meter counts from when you really let go */
 const keyLag=s=>S.online&&!isCpu(S.p[s.i])?LAG*DT:0;
+const barFrom=s=>s.kind==='float'?s.hop:0; // when the bar starts to fill; step-backs fill through the hop
 function letFly(s){
-  const K=METER[s.kind],t=Math.min(s.t-keyLag(s),K.end),w=greenHalf(s),c=contestOf(s),e=t-K.green,off=Math.max(0,Math.abs(e)-w),span=K.end-s.hop,d=hoopD(S.p[s.i]);
+  const K=METER[s.kind],t=Math.min(s.t-keyLag(s),K.end),w=greenHalf(s),c=contestOf(s),e=t-K.green,off=Math.max(0,Math.abs(e)-w),from=barFrom(s),span=K.end-from,d=hoopD(S.p[s.i]);
   s.res=off===0||t<K.end&&R()<.55*Math.exp(-off/.06)*(1-.7*c)*(d>ARC?.75:1);      // green always goes in; close still might
-  S.grade={i:s.i,t:S.time,pos:clamp((t-s.hop)/span,0,1),lo:(K.green-w-s.hop)/span,hi:(K.green+w-s.hop)/span,g:off===0?0:Math.sign(e)*(off<.04?1:off<.12?2:3),ct:c};
+  S.grade={i:s.i,t:S.time,pos:clamp((t-from)/span,0,1),lo:(K.green-w-from)/span,hi:(K.green+w-from)/span,g:off===0?0:Math.sign(e)*(off<.04?1:off<.12?2:3),ct:c};
   ev(off===0?'good':'bad');
 }
 function letGoKey(i,c){const s=S.shot;if(s&&s.i===i&&s.res===null&&METER[s.kind]&&c===({step:'f',float:'t'}[s.kind]||'r'))letFly(s)}
@@ -1286,7 +1289,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='10',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='11',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 const N={on:false,room:null,id:'',opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[new Map,new Map],rseq:0,conf:0,adv:0,radv:0,snaps:new Map,seen:new Set,ev:[],lastN:null,sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK'.split(','),
   BKEY='x,y,z,vx,vy,vz,state,holder,mode,last,ph,side,sideT,blend,gx,gy,gz,made,pts,ft,touched,scored,bt,sn,sf,ox,oz,ties,tip,lt,carry'.split(','),
@@ -1387,7 +1390,7 @@ function meter(){
   const s=S.shot,q=S.grade,mineNow=s&&s.i===ME&&METER[s.kind]&&s.res===null&&S.b.mode==='prep',old=q&&S.time-q.t<1.1&&(S.phase==='live'||S.phase==='ft'||S.phase==='setup'||S.phase==='over'),i=mineNow?ME:old?q.i:-1;
   show('meter',i>=0);if(i<0||!lastVP)return;
   let pos,lo,hi,t='',u='';
-  if(mineNow){const K=METER[s.kind],w=greenHalf(s),span=K.end-s.hop;pos=clamp((s.t-s.hop)/span,0,1);lo=(K.green-w-s.hop)/span;hi=(K.green+w-s.hop)/span}
+  if(mineNow){const K=METER[s.kind],w=greenHalf(s),from=barFrom(s),span=K.end-from;pos=clamp((s.t-from)/span,0,1);lo=(K.green-w-from)/span;hi=(K.green+w-from)/span}
   else{({pos,lo,hi}=q);t=GRADE[q.g];u=q.ct>.6?'Smothered':q.ct>.2?'Contested':'Open'}
   pos=Math.min(1,pos/hi);lo/=hi;hi=1; // the bar ends where the green ends: full means too late
   $('mb').style.visibility=i===ME?'':'hidden';$('meter').className=!mineNow&&q.g===0?'g':'';
@@ -1440,6 +1443,7 @@ const away=()=>{letGo();if(started&&!N.on&&!paused&&!S.over)pause(true)};
 addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
 function mute(){muted=!muted;label();try{localStorage.setItem('bb-mute',muted?'1':'0')}catch{}}
 function label(){$('bm').textContent=muted?'Sound off':'Sound on';document.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.level))}
+$('ver').textContent='Version '+VER;
 const INTRO=$('sub').textContent,TITLE=$('title').textContent;
 /* the menu has three faces: front page, a game in progress, and the lobby */
 function face(m){$('lob').hidden=m!=='lobby';$('how').hidden=m==='lobby';$('go').hidden=m==='lobby';$('fr').hidden=m!=='front';$('lv').hidden=m==='lobby'||N.on;$('lv2').hidden=m!=='game'}
