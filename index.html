@@ -115,7 +115,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
     <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Diagonals. With W or S: Q goes left, E goes right. With A or D: Q goes forward, E goes back.</dd>
     <dt><kbd>Shift</kbd></dt><dd>Sprint. The bar lasts 5 seconds; run it dry and you wait before it refills.</dd>
     <dt>Hold <kbd>R</kbd></dt><dd>Shoot. The meter fills; let go in the green and it goes in. The green is bigger up close and when you’re open, and shrinks from deep or with a defender on you.</dd>
-    <dt>Hold <kbd>F</kbd></dt><dd>Step-back shot: makes room, slightly smaller green.</dd>
+    <dt>Hold <kbd>F</kbd></dt><dd>Step-back shot: makes room, but the green is small from anywhere.</dd>
     <dt>Hold <kbd>T</kbd></dt><dd>Floater, inside the arc: a quicker meter, high and harder to block.</dd>
     <dt><kbd>R</kbd> at the rim</dt><dd>Dunk: hit the number that flashes, 1 or 2, within half a second.</dd>
     <dt><kbd>R</kbd> on defense</dt><dd>Swipe with the closer hand. It’s a foul if they shoot within half a second.</dd>
@@ -154,11 +154,11 @@ const T = { // tuning knobs
 /* shot meter, seconds since the key went down. jump: feet leave the floor, v: how hard, green: middle of the green, end: held too long */
 const METER={
   shot: {jump:.24, v:3.0,  green:.60, end:.86, size:1},
-  step: {jump:.32, v:2.9,  green:.66, end:.90, size:.85},
+  step: {jump:.32, v:2.9,  green:.66, end:.90},
   float:{jump:.22, v:3.05, green:.55, end:.78, size:.85},
   ft:   {jump:9,   v:0,    green:.72, end:1.02,size:1}};
 /* half the green, in seconds, by distance from the hoop in metres; ftGreen is for free throws */
-const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, THREE=2, SMOTHER=.65; // THREE: green multiplier behind the arc. // SMOTHER: share of the green that perfect defense takes away
+const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, THREE=1.5, STEPGREEN=.040, SMOTHER=.65; // THREE: green multiplier behind the arc. STEPGREEN: step-backs, from any distance. // SMOTHER: share of the green that perfect defense takes away
 const LEVELS = [ // sd: how far off its shot timing is, in seconds; hop: chance to jump at a shot; dj: chance to jump at a dunk
   {name:'Rookie', move:.84, react:.30, steal:.45, swipe:.45, sd:.12, reb:[2.2,2.9], grab:[.35,.65], hop:.15, dj:.35, dunk:.74},
   {name:'Pro',    move:.94, react:.20, steal:.70, swipe:.85, sd:.085, reb:[2.5,3.2], grab:[.2,.42], hop:.28, dj:.55, dunk:.84},
@@ -263,7 +263,7 @@ function startShot(i,step){
 function begin(i,kind){
   const L=LEVELS[S.level],p=S.p[i],o=S.p[1-i],g=gapOf(),K=METER[kind],hop=kind==='step'?T.stepHop:kind==='float'?T.floatHop:0;
   const s=S.shot={i,kind,t:0,num:1+Math.floor(R()*2),pressed:0,pts:kind==='ft'?1:isThree(p)?2:1,res:null,rt:0,hop,up:false,win:T.dunkWindow,
-    cpuAt:K?clamp(K.green+(kind==='ft'?.45:isThree(p)?THREE:1)*L.sd*(rnd(-1,1)+rnd(-1,1)+rnd(-1,1)),hop+.17,K.end):rnd(.36,.48)};
+    cpuAt:K?clamp(K.green+(kind==='ft'?.45:kind!=='step'&&isThree(p)?THREE:1)*L.sd*(rnd(-1,1)+rnd(-1,1)+rnd(-1,1)),hop+.17,K.end):rnd(.36,.48)};
   S.grade=null;if(kind==='float')ev('step');
   if(kind==='step'){
     const d=hoopD(p)||1;let dx=(p.x-HX)/d,dz=(p.z-HZ)/d;const v=T.stepDist/hop;           // hop away from the hoop, but never out of bounds
@@ -286,7 +286,8 @@ function contestOf(s){
 function greenHalf(s){ // half the green window, in seconds
   const K=METER[s.kind];if(s.kind==='ft')return FTGREEN;const d=hoopD(S.p[s.i]);let w=GREEN[0][1];
   for(let k=1;k<GREEN.length;k++){const[a,x]=GREEN[k-1],[b,y]=GREEN[k];if(d>a)w=lerp(x,y,clamp((d-a)/(b-a),0,1))}
-  return w*K.size*(s.pts>1?THREE:1)*(1-SMOTHER*contestOf(s));
+  w=s.kind==='step'?Math.min(w,STEPGREEN):w*K.size*(s.pts>1?THREE:1);
+  return w*(1-SMOTHER*contestOf(s));
 }
 /* online, every key acts a few ticks after it is pressed; the meter counts from when you really let go */
 const keyLag=s=>S.online&&!isCpu(S.p[s.i])?LAG*DT:0;
@@ -1285,7 +1286,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='9',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='10',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 const N={on:false,room:null,id:'',opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[new Map,new Map],rseq:0,conf:0,adv:0,radv:0,snaps:new Map,seen:new Set,ev:[],lastN:null,sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK'.split(','),
   BKEY='x,y,z,vx,vy,vz,state,holder,mode,last,ph,side,sideT,blend,gx,gy,gz,made,pts,ft,touched,scored,bt,sn,sf,ox,oz,ties,tip,lt,carry'.split(','),
