@@ -158,7 +158,7 @@ const METER={
   float:{jump:.22, v:3.05, green:.55, end:.78, size:.85},
   ft:   {jump:9,   v:0,    green:.72, end:1.02,size:1}};
 /* half the green, in seconds, by distance from the hoop in metres; ftGreen is for free throws */
-const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, SMOTHER=.65; // SMOTHER: share of the green that perfect defense takes away
+const GREEN=[[1.5,.085],[4.5,.062],[6.75,.043],[8,.030],[10,.014]], FTGREEN=.050, THREE=2, SMOTHER=.65; // THREE: green multiplier behind the arc. // SMOTHER: share of the green that perfect defense takes away
 const LEVELS = [ // sd: how far off its shot timing is, in seconds; hop: chance to jump at a shot; dj: chance to jump at a dunk
   {name:'Rookie', move:.84, react:.30, steal:.45, swipe:.45, sd:.12, reb:[2.2,2.9], grab:[.35,.65], hop:.15, dj:.35, dunk:.74},
   {name:'Pro',    move:.94, react:.20, steal:.70, swipe:.85, sd:.085, reb:[2.5,3.2], grab:[.2,.42], hop:.28, dj:.55, dunk:.84},
@@ -263,7 +263,7 @@ function startShot(i,step){
 function begin(i,kind){
   const L=LEVELS[S.level],p=S.p[i],o=S.p[1-i],g=gapOf(),K=METER[kind],hop=kind==='step'?T.stepHop:kind==='float'?T.floatHop:0;
   const s=S.shot={i,kind,t:0,num:1+Math.floor(R()*2),pressed:0,pts:kind==='ft'?1:isThree(p)?2:1,res:null,rt:0,hop,up:false,win:T.dunkWindow,
-    cpuAt:K?clamp(K.green+(kind==='ft'?.45:1)*L.sd*(rnd(-1,1)+rnd(-1,1)+rnd(-1,1)),hop+.17,K.end):rnd(.36,.48)};
+    cpuAt:K?clamp(K.green+(kind==='ft'?.45:isThree(p)?THREE:1)*L.sd*(rnd(-1,1)+rnd(-1,1)+rnd(-1,1)),hop+.17,K.end):rnd(.36,.48)};
   S.grade=null;if(kind==='float')ev('step');
   if(kind==='step'){
     const d=hoopD(p)||1;let dx=(p.x-HX)/d,dz=(p.z-HZ)/d;const v=T.stepDist/hop;           // hop away from the hoop, but never out of bounds
@@ -286,7 +286,7 @@ function contestOf(s){
 function greenHalf(s){ // half the green window, in seconds
   const K=METER[s.kind];if(s.kind==='ft')return FTGREEN;const d=hoopD(S.p[s.i]);let w=GREEN[0][1];
   for(let k=1;k<GREEN.length;k++){const[a,x]=GREEN[k-1],[b,y]=GREEN[k];if(d>a)w=lerp(x,y,clamp((d-a)/(b-a),0,1))}
-  return w*K.size*(1-SMOTHER*contestOf(s));
+  return w*K.size*(s.pts>1?THREE:1)*(1-SMOTHER*contestOf(s));
 }
 /* online, every key acts a few ticks after it is pressed; the meter counts from when you really let go */
 const keyLag=s=>S.online&&!isCpu(S.p[s.i])?LAG*DT:0;
@@ -1285,7 +1285,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='8',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='9',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 const N={on:false,room:null,id:'',opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[new Map,new Map],rseq:0,conf:0,adv:0,radv:0,snaps:new Map,seen:new Set,ev:[],lastN:null,sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK'.split(','),
   BKEY='x,y,z,vx,vy,vz,state,holder,mode,last,ph,side,sideT,blend,gx,gy,gz,made,pts,ft,touched,scored,bt,sn,sf,ox,oz,ties,tip,lt,carry'.split(','),
@@ -1388,6 +1388,7 @@ function meter(){
   let pos,lo,hi,t='',u='';
   if(mineNow){const K=METER[s.kind],w=greenHalf(s),span=K.end-s.hop;pos=clamp((s.t-s.hop)/span,0,1);lo=(K.green-w-s.hop)/span;hi=(K.green+w-s.hop)/span}
   else{({pos,lo,hi}=q);t=GRADE[q.g];u=q.ct>.6?'Smothered':q.ct>.2?'Contested':'Open'}
+  pos=Math.min(1,pos/hi);lo/=hi;hi=1; // the bar ends where the green ends: full means too late
   $('mb').style.visibility=i===ME?'':'hidden';$('meter').className=!mineNow&&q.g===0?'g':'';
   $('mf').style.transform=`scaleY(${pos})`;$('mk').style.bottom=pos*100+'%';$('mg').style.bottom=lo*100+'%';$('mg').style.height=(hi-lo)*100+'%';
   const key=t+u;if(last.mt!==key){last.mt=key;const m=$('mt');m.textContent=t;if(t){const e=document.createElement('small');e.textContent=u;m.append(e)}}
