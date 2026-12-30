@@ -10,3 +10,5 @@ PeerJS 1.5.5 is included under the MIT License: https://peerjs.com
 
 ## Movement
 The players move using real recorded motion from the Carnegie Mellon University Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed), files from https://github.com/una-dinosauria/cmu-mocap. `motion.bin` is a small cut-down selection of those recordings.
+
+The people on the sideline are built from the same CC0 MakeHuman body, with CC0 MakeHuman system clothes, shoes, skins and hair (two hairstyles from the CC0 community hair01 pack), and move to Carnegie Mellon recordings.
