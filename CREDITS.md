@@ -7,3 +7,6 @@ Textures and hair were taken from the CC0 asset set in https://github.com/abdulr
 One hairstyle, "culturalibre_hair_02", is by culturalibre (CC0): http://www.makehumancommunity.org/node/2892
 
 PeerJS 1.5.5 is included under the MIT License: https://peerjs.com
+
+## Movement
+The players move using real recorded motion from the Carnegie Mellon University Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed), files from https://github.com/una-dinosauria/cmu-mocap. `motion.bin` is a small cut-down selection of those recordings.
