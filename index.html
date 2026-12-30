@@ -834,7 +834,7 @@ function sealed(p){let k=0;const bx=S.b.x-p.x,bz=S.b.z-p.z,bd=hyp(bx,bz)||1;for(
    On the dribble the hands do what the feet ask for: cut back the other way and it's a crossover, between the legs or behind the back; again and he strings them together;
    back and forth at speed into a man is a spin; let go on a drive and he hesitates; stand there and he plays with it */
 const MOVES={cross:.38,legs:.50,back:.50,inout:.42,hesi:.40,spin:.62},PACK=[['cross','legs','back','cross','legs'],['cross','legs','cross','back'],['cross','cross','legs']],JABT=.46,PUT=.17;
-const jabE=t=>t<0||t>JABT?0:t<.13?smo(t/.13):t<.22?1:1-smo((t-.22)/(JABT-.22)),smo=u=>u*u*(3-2*u);
+const jabE=t=>!(t>=0&&t<=JABT)?0:t<.13?smo(t/.13):t<.22?1:1-smo((t-.22)/(JABT-.22)),smo=u=>u*u*(3-2*u);
 /* the man with the ball who hasn't dribbled, or who is out top waiting to throw it in, can't walk with it */
 const planted=p=>S.b.holder===p.i&&S.b.state==='held'&&p.y===0&&S.b.mode==='triple';
 /* some defenders go for it */
@@ -1380,7 +1380,11 @@ const LOOK=[[ '#80503a','#ffbe14','#ffffff','#1d2230','#f6f6f2','#16110e','#f4f4
 /* team games: matching jerseys, different people */
 const LOOKT=[0,1,2,3,4,5].map(i=>{const l=LOOK[i&1].slice(),q=LOOK[[0,1,3,2,4,7][i]];for(const k of[0,5])for(let c=0;c<3;c++)l[k*3+c]=q[k*3+c];return l});
 const teams=()=>S.p.length>2&&!S.hz,lookOf=i=>teams()?LOOKT[i]:LOOK[i],typeOf=i=>teams()?[0,1,1,0,0,1][i]:i%2;
-const RG=[0,1,2,3,4,5,6,7].map(()=>({M:new Float32Array(19*16),g:0,init:false,back:false,feet:[{x:0,z:0,a:0,sw:false,fx:0,fz:0,fa:0,t:0,c:0},{x:0,z:0,a:0,sw:false,fx:0,fz:0,fa:0,t:0,c:0}],h:[{},{}],grip:[0,0],fl:[0,0,0],cu:[.5,.5,0,0]}));
+const freshRG=()=>({M:new Float32Array(19*16),g:0,init:false,back:false,feet:[{x:0,z:0,a:0,sw:false,fx:0,fz:0,fa:0,t:0,c:0},{x:0,z:0,a:0,sw:false,fx:0,fz:0,fa:0,t:0,c:0}],h:[{},{}],grip:[0,0],fl:[0,0,0],cu:[.5,.5,0,0]}),RG=[0,1,2,3,4,5,6,7].map(freshRG);
+/* everything remembered about how a player is drawn, wiped clean. If a pose ever comes out broken he starts over from a clean one on the spot, and nobody he touches catches it */
+function wipeRG(i){const r=RG[i],M=r.M;for(const k in r)delete r[k];Object.assign(r,freshRG(),{M,vo:[0,0,0]})}
+const soundPose=M=>{for(let j=0;j<304;j++)if(!(Math.abs(M[j])<1e4))return false;return true};
+function posePlayer(p,al,dt,ball){const n=caps.length;drawPlayer(p,al,dt,ball);let r=RG[p.i];if(!soundPose(r.M)){const g=r.good;wipeRG(p.i);caps.length=n;drawPlayer(p,al,dt,ball);r=RG[p.i];if(!soundPose(r.M)){if(g)r.M.set(g);r.sol=null}}else if(dt>0){r.good=r.good||new Float32Array(304);r.good.set(r.M)}}
 
 /* ---------- recorded motion ----------
    motion.bin: almost five minutes of real people running, cutting, dribbling, sliding on defense, shooting (Carnegie Mellon motion capture, see CREDITS.md).
@@ -1461,7 +1465,7 @@ function deepest(ob,a,b,ra,rb,ok,from){let best=null;for(const c of ob){if(!ok(c
   if(c.t<2){n=V.add(n,u,.35*c.ra/l);if(V.dot(n,u)<0)n=u}else if(q.d<.004)n=u;best={n:V.nrm(n),pen,s:q.s,t:c.t}}return best}
 function slaps(dt){for(const p of S.p){const r=RG[p.i];if(r.sl&&(r.sl.t+=dt)>.6)r.sl=null;if(S.phase!=='setup'||S.won!==tm(p.i))r.sd=0}
   if(S.phase==='setup'&&S.won>=0&&S.pt>.3)for(const p of S.p)for(const q of S.p){const a=RG[p.i],c=RG[q.i];if(q.i<=p.i||tm(p.i)!==S.won||tm(q.i)!==S.won||a.sd||c.sd||p.y>0||q.y>0||S.b.holder===p.i||S.b.holder===q.i)continue;const d=apart(p,q);if(d<1.12&&hyp(p.vx,p.vz)<3&&hyp(q.vx,q.vz)<3){a.sd=c.sd=1;a.sl={o:q.i,t:0};c.sl={o:p.i,t:0}}}}
-function poseAll(al,dt,ball){slaps(dt);for(let pass=0;pass<2;pass++){if(pass&&!S.p.some((p,i)=>S.p.some((q,j)=>j>i&&!p.off&&!q.off&&hyp(p.x-q.x,p.z-q.z)<1.6)))break;caps=[];for(const p of S.p){drawPlayer(p,al,pass?0:dt,ball);const r=RG[p.i],w=r.vo||[0,0,0];r.sol=solidOf(p.i);r.sr=[lerp(p.px,p.x,al)+w[0],lerp(p.py,p.y,al)+w[1],lerp(p.pz,p.z,al)+w[2]]}}}   // second pass: settle against where the others ended up
+function poseAll(al,dt,ball){slaps(dt);for(let pass=0;pass<2;pass++){if(pass&&!S.p.some((p,i)=>S.p.some((q,j)=>j>i&&!p.off&&!q.off&&hyp(p.x-q.x,p.z-q.z)<1.6)))break;caps=[];for(const p of S.p){posePlayer(p,al,pass?0:dt,ball);const r=RG[p.i],w=r.vo||[0,0,0];r.sol=soundPose(r.M)?solidOf(p.i):null;r.sr=[lerp(p.px,p.x,al)+w[0],lerp(p.py,p.y,al)+w[1],lerp(p.pz,p.z,al)+w[2]]}}}   // second pass: settle against where the others ended up
 function drawPlayer(p,al,dt,ball){
   const k=tall(p);if(k===1)return drawBody(p,al,dt,ball);
   const keep=[],n0=caps.length,F=['x','y','z','px','py','pz','vx','vy','vz'],sw=p.swipe,vo=RG[p.i].vo;
@@ -1532,7 +1536,7 @@ function drawBody(p,al,dt,ball){
     const F2=[0,1].map(i=>{const q=mo.feet[i],a=P3(i?18:15);a[1]-=low;const on=!!(mo.con>>i&1)&&y<.02,k=P3(i?24:21),fB=RB(i?31:27),tB=RB(i?57:53);
       if(dt>0){const t=V.add(a,ap(fB,[0,-.055,.115]));if(on&&q.l){const dx=q.l[0]-t[0],dz=q.l[1]-t[2];if(hyp(dx,dz)>.26)q.l=null}else if(on&&!q.on)q.l=[t[0]+(q.ox||0),t[2]+(q.oz||0)];if(!on)q.l=null;q.on=on;if(q.l){q.ox=q.l[0]-t[0];q.oz=q.l[1]-t[2]}else{const e=Math.exp(-11*dt);q.ox=(q.ox||0)*e;q.oz=(q.oz||0)*e}}
       a[0]+=q.ox||0;a[2]+=q.oz||0;
-      if(i===(r.jfi??-1)&&hyp(r.jfx||0,r.jfz||0)>.004){a[0]+=r.jfx;a[2]+=r.jfz;const t=S.time-p.jt;a[1]+=.07*Math.max(je>0?Math.sin(Math.PI*clamp(t/.13,0,1)):0,Math.sin(Math.PI*clamp((t-.22)/(JABT-.22),0,1)))*Math.min(1,hyp(r.jfx,r.jfz)/.1)}   // the jab foot
+      if(i===(r.jfi??-1)&&hyp(r.jfx||0,r.jfz||0)>.004){a[0]+=r.jfx;a[2]+=r.jfz;const t=p.jt>-9?S.time-p.jt:9;a[1]+=.07*Math.max(je>0?Math.sin(Math.PI*clamp(t/.13,0,1)):0,Math.sin(Math.PI*clamp((t-.22)/(JABT-.22),0,1)))*Math.min(1,hyp(r.jfx,r.jfz)/.1)}   // the jab foot
       const tj=V.add(a,ap(fB,[.0,-.080,.118])),lift=Math.max(0,.012-tj[1],.060-a[1]);a[1]+=lift;return{a,k,fB,tB,fd:V.nrm([fB[2][0],0,fB[2][2]]),on}});
     const p0=RB(3),c0=RB(7);
     // his chest, neck and head never lean into somebody: the upper body gives way instead
@@ -1694,6 +1698,8 @@ function moveCam(dt,ball,al){
   if(S.demo){const a=S.time*.07;tx=-3.5+Math.sin(a)*3.5;tz=15.5;ty=3.4;lx=-1.6;lz=3;ly=1.7}
   if(S.fight){let up=S.p.filter(p=>!p.ko);if(up.length<2)up=S.p;const X=up.map(p=>p.x),Z=up.map(p=>p.z),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),mx=(x0+x1)/2,mz=(z0+z1)/2,g=hyp(x1-x0,z1-z0);tx=mx+.5;tz=mz+4.0+g*.55+back;ty=2.35;lx=mx;lz=mz-.4;ly=1.05}
   if(S.phase==='over'){const w=S.p[S.winner],a=S.pt*.35+.4;tx=w.x+Math.sin(a)*4.4;tz=w.z+Math.cos(a)*4.4;ty=2;lx=w.x;lz=w.z;ly=1.2}
+  if(S.p.length>2&&!S.hz&&!S.demo&&!S.fight&&S.phase!=='over'){const W=Math.tan(.40)*asp*.90;let need=0,a=1e9,b=-1e9;for(const p of S.p){a=Math.min(a,p.x);b=Math.max(b,p.x)}tx=lerp(tx,(a+b)/2,.45);for(const p of S.p)need=Math.max(need,p.z+Math.max(3.6,Math.abs(p.x-tx)/W+.6));
+    const pb=spr(cam,'pb',clamp(need-tz,0,8),3.2,1,Math.max(dt,1e-4));tz+=pb;ty+=pb*.16;lz+=pb*.10}
   const e=1-Math.exp(-(S.phase==='over'?2.5:5.2)*dt),e2=1-Math.exp(-6.5*dt);
   const w=S.phase==='over'?3:6.4;if(dt>0)for(const[k,v,q]of[['x',tx,w],['y',ty,w],['z',tz,w],['lx',lx,w*1.15],['ly',ly,w*1.15],['lz',lz,w*1.15]]){if(cam[k+'_']===undefined)cam[k+'_']=0;spr(cam,k,v,q,1,dt)}
 }
@@ -1770,7 +1776,7 @@ function drawObjs(P){
 }
 function render(al,dt){
   resize();const b=S.b,bo=BO,ball=[lerp(b.px,b.x,al)+bo[0],Math.max(BR,lerp(b.py,b.y,al)+bo[1]),lerp(b.pz,b.z,al)+bo[2]];
-  if(dt>0){const k=Math.exp(-11*dt);for(const o of[BO,RG[0].vo,RG[1].vo])if(o)for(let i=0;i<3;i++)o[i]*=k}
+  if(dt>0){const k=Math.exp(-11*dt);for(const o of[BO,...RG.map(r=>r.vo)])if(o)for(let i=0;i<3;i++)o[i]*=k}
   const v=hyp(b.vx,b.vz);if(dt>0){if(b.state==='held'){if(b.mode==='dribble'&&!b.pk)spin([Math.cos(S.p[b.holder].f),0,-Math.sin(S.p[b.holder].f)],dt*5)}else if(v>.05){const back=b.state==='flight'?-1:1;spin([b.vz/v*back,0,-b.vx/v*back],dt*Math.min(16,v/BR*(b.state==='flight'?.25:1)))}}
   poseAll(al,dt,ball);
   cap(ball,ball,BR,BR,hex('#e07a2c'),{R:BR3,ball:true});
@@ -1864,7 +1870,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='25',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='26',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0'.split(','),
@@ -1884,7 +1890,7 @@ function differs(a,b){if(Array.isArray(a)||Array.isArray(b)){if(!Array.isArray(a
   return typeof a==='number'&&typeof b==='number'?Math.abs(a-b)>.004:(a??null)!==(b??null)}
 function resetAll(seed,k=1){setCourt(k>1);Object.assign(S,{seed,fouls:[0,0],chk:[-1,-1],man:0,fight:null,phase:'menu',time:0,pt:0,score:[0,0],off:0,clock:15,needClear:false,over:false,level:1,winner:-1,p:Array.from({length:2*k},(_,i)=>mkPlayer(i)),
     b:{x:0,y:1,z:8,vx:0,vy:0,vz:0,px:0,py:0,pz:0,state:'held',holder:0,mode:'hold',last:0,ph:0,side:1,sideT:1,blend:0,gx:0,gy:0,gz:0,made:false,pts:1,ft:false,touched:false,scored:false},shot:null,grade:null,rel:null,blk:null,hist:[],net:9,ev:[],dunked:false,delay:0,next:'check',turn:-1,mt:[false,false],got:0,fet:-1,won:-1,hero:-1,rdy:0});
-  RG.forEach(r=>{r.init=false;r.vo=[0,0,0]})}
+  RG.forEach((r,i)=>wipeRG(i))}
 const seedOf=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0};
 const okPos=v=>v===0||v===1||v===2?v:1;
 /* CPU players take whatever their team is missing */
