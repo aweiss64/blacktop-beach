@@ -145,7 +145,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
     <dt>Boxing out</dt><dd>When a shot goes up, stand between your man and the hoop. You seal him off on your own, and he can’t reach over you.</dd>
     <dt>Positions</dt><dd>Point guards are quick and shoot threes, centers own the rim, small forwards do both. In HORSE everyone shoots the same.</dd>
     <dt>2v2 and 3v3</dt><dd>Same rules, as teams. <kbd>Space</kbd> with the ball passes to the teammate you’re moving toward. <kbd>R</kbd> as a pass goes by to pick it off. CPU players fill empty spots. Three fouls on one player starts a team brawl: 8 hits drops you, last team standing wins.</dd>
-    <dt>HORSE</dt><dd>2 to 8 players. Make a shot and everyone has to match it from the same spot; each miss is a letter. If anyone missed, you set another. Spell HORSE and you’re a ghost. Last one left wins.</dd>
+    <dt>HORSE</dt><dd>2 to 8 players. Make a shot and everyone has to match it: dribble to the glowing ring and take the same shot; each miss is a letter. If anyone missed, you set another. Spell HORSE and you’re a ghost. Last one left wins.</dd>
     <dt><kbd>P</kbd> <kbd>M</kbd></dt><dd>Pause, mute.</dd>
   </dl>
 </div></div>
@@ -871,7 +871,7 @@ function sealed(p){let k=0;const bx=S.b.x-p.x,bz=S.b.z-p.z,bd=hyp(bx,bz)||1;for(
 const MOVES={cross:.46,legs:.58,back:.58,inout:.50,hesi:.46,spin:.72},PACK=[['cross','legs','back','cross','legs'],['cross','legs','cross','back'],['cross','cross','legs']],JABT=.46,PUT=.17;
 const jabE=t=>!(t>=0&&t<=JABT)?0:t<.13?smo(t/.13):t<.22?1:1-smo((t-.22)/(JABT-.22)),smo=u=>u*u*(3-2*u);
 /* the man with the ball who hasn't dribbled, or who is out top waiting to throw it in, can't walk with it */
-const planted=p=>S.b.holder===p.i&&S.b.state==='held'&&p.y===0&&S.b.mode==='triple';
+const planted=p=>!S.hz&&S.b.holder===p.i&&S.b.state==='held'&&p.y===0&&S.b.mode==='triple';
 /* some defenders go for it */
 function bite(p,k,dx,dz){for(const o of foes(p)){const g=apart(p,o),L=LEVELS[S.level];if(!isCpu(o)||g>2.1||o.y>0||S.time<(o.ai.bc||0)||((o.x-p.x)*(HX-p.x)+(o.z-p.z)*(HZ-p.z))<0)continue;o.ai.bc=S.time+1.5;if(R()<k*(1.5-L.steal)){o.ai.bt=S.time+rnd(.2,.34);o.ai.bx=dx;o.ai.bz=dz}}}
 function doMove(p,k,me){const b=S.b,fx=Math.sin(p.f),fz=Math.cos(p.f),kh=tall(p),ox=b.x-p.x,oz=b.z-p.z;b.mv=k;b.mt=0;b.mq=0;b.it=0;b.ms=b.side>=0?1:-1;b.me=me;
@@ -1768,6 +1768,7 @@ function moveCam(dt,ball,al){
   const q=S.hz?S.p[S.hz.cur]||h:S.p.length>2?(S.b.holder>=0&&S.b.holder!==ME?S.p[S.b.holder]:foe(h)):S.p[1-ME],qx=lerp(q.px,q.x,al),qz=lerp(q.pz,q.z,al),far=Math.max(fz,2.4,qz-.3,Math.min(ball[2],15)-.3),mid=clamp((far-fz)/3,0,1);fx=lerp(fx,(x+qx)/2,mid*.6);fz=lerp(fz,far,.55);
   let tx=fx*.80+1.1,tz=far+4.8+back,ty=3.05,lx=fx*.62+.25,lz=Math.min(fz-3.4,6.4),ly=1.28;
   if(S.hz&&S.hz.cur!==ME){tz+=2.2;ty+=.75}
+  else if(S.hz&&S.hz.spot&&S.hz.over<0&&!S.shot&&S.b.state==='held'){const q=S.hz.spot,m=(x+q.x)/2,w=Math.min(1,hyp(q.x-x,q.z-z)/2);tz=lerp(tz,Math.max(tz,q.z+4.6)+Math.max(0,Math.abs(q.x-x)-4)*.75,w);tx=lerp(tx,m*.9,w*.8);lx=lerp(lx,m*.85,w*.8)}
   if(S.p.length>2&&!S.hz){tz+=2.5;ty+=1.15;tx*=.82}
   {const D=S.shot&&S.shot.kind==='dunk'&&S.shot.ts?S.p[S.shot.i]:S.p.find(p=>p.hang>0),on=D&&(D.hang>0||flightOf(S.shot)>-.35)?1:0,k=dt>0?spr(cam,'dk',on,on?7:3.4,1,dt):cam.dk||0;if(D){cam.dx=D.x;cam.dz=D.z}if(k>.01&&!S.demo){const sx=(cam.dx||0)>=0?-1:1,x2=(cam.dx||0)*.5+sx*1.9,z2=Math.max(HZ+3.5,(cam.dz||3)+2.6);tx=lerp(tx,x2,k*.85);tz=lerp(tz,z2,k*.85);ty=lerp(ty,1.45,k*.85);lx=lerp(lx,(cam.dx||0)*.6,k*.8);ly=lerp(ly,2.35,k*.8);lz=lerp(lz,HZ+.5,k*.8)}}   // get low and look up at it
   if(S.demo){const a=S.time*.07;tx=-3.5+Math.sin(a)*3.5;tz=15.5;ty=3.4;lx=-1.6;lz=3;ly=1.7}
@@ -1948,47 +1949,72 @@ function render(al,dt){
    Everyone who opens the same lobby link meets here. The first one in holds the lobby and the
    others connect to them directly. If that person leaves, someone else takes the lobby over.
    PeerJS's free public server only introduces the browsers to each other.
+   Not every pair of networks can reach each other. If the holder can't be reached, somebody else
+   in the lobby is asked to connect to the newcomer instead and passes everything along.
    ============================================================ */
-const SIGNAL={};
+const SIGNAL={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};
 function openRoom(code){
-  const ID='blacktopbeach-'+code,sid=crypto.randomUUID(),st=new Map([[sid,{}]]),seen=new Map,conns=new Map,subs=[],links=[];
-  let peer=null,host=false,up=false,full=false,gen=0,queued=false,snap=null;
+  const ID='blacktopbeach-'+code,sid=crypto.randomUUID(),st=new Map([[sid,{}]]),seen=new Map,conns=new Set,via=new Map,subs=[],links=[]; // via: which connection a player's news comes through
+  let peer=null,host=false,upc=null,up=false,full=false,gen=0,queued=false,snap=null,how='dial',lost=0,duel=0,knock=null,came=0,fails=0; // upc: the connection toward the holder
   const peers=()=>snap||(snap=[...st].map(([k,v])=>({peer:k,sameTab:k===sid,kind:'viewer',presence:v})));
   const fire=()=>{snap=null;if(!queued){queued=true;setTimeout(()=>{queued=false;subs.forEach(f=>f({peers:peers()}))},10)}};
-  const link=v=>{if(up!==v){up=v;links.forEach(f=>f(v))}};
+  const link=v=>{if(up!==v){up=v;links.forEach(f=>f(v))}},say=v=>{if(how!==v){how=v;fire()}};
   const put=(c,m,must)=>{if(!c.open)return;const d=c.dataChannel;if(!must&&d&&d.bufferedAmount>60000)return;try{c.send(m)}catch{}};
-  const all=(m,not,must)=>{for(const c of conns.keys())if(c!==not)put(c,m,must)};
+  const all=(m,not,must)=>{for(const c of conns)if(c!==not)put(c,m,must)};
   const mine=must=>all({i:sid,p:st.get(sid)},null,must);
-  const drop=i=>{if(i!==sid&&st.delete(i)){seen.delete(i);fire();if(host)all({i,p:null},null,true)}};
-  const lostConn=c=>{if(!conns.has(c))return;const i=conns.get(c);conns.delete(c);if(host){if(i)drop(i)}else restart(600)};
-  function wire(c){
+  const drop=(i,from)=>{if(i!==sid&&st.delete(i)){seen.delete(i);via.delete(i);fire();all({i,p:null},from,true)}};
+  const lostConn=c=>{if(!conns.delete(c))return;if(c===upc)return restart(600);for(const[i,v]of[...via])if(v===c)drop(i,c)};
+  function wire(c){conns.add(c);
     c.on('data',m=>{
-      if(!conns.has(c)||!m||typeof m!=='object'||typeof m.i!=='string'||m.i.length>40||m.i===sid)return;
-      if(host){const was=conns.get(c);if(!was){if(st.has(m.i))return;if(st.size>=8){put(c,{i:sid,p:st.get(sid),full:1},true);return}conns.set(c,m.i)}else if(was!==m.i)return}
-      if(m.full&&!host&&!full){full=true;fire()}
-      if(m.p===null){drop(m.i);return}
+      if(!conns.has(c)||!m||typeof m!=='object')return;
+      if(m.x){if(m.x==='move'&&c===upc){all(m,c,true);restart(900+Math.random()*900)}   // the holder is joining another lobby of the same name: follow
+        else if(m.x==='reach'&&c===upc&&typeof m.to==='string'&&m.to.length<80)reach(m.to);return}
+      if(typeof m.i!=='string'||m.i.length>40||m.i===sid)return;
+      if(m.full&&c===upc&&!full){full=true;fire()}
+      if(m.p===null){if(via.get(m.i)===c)drop(m.i,c);return}
       if(typeof m.p!=='object'||Array.isArray(m.p))return;
-      st.set(m.i,m.p);seen.set(m.i,Date.now());fire();if(host)all({i:m.i,p:m.p},c)});
+      if(!st.has(m.i)&&c!==upc&&st.size>=8){put(c,{i:sid,p:st.get(sid),full:1},true);return}
+      const was=via.get(m.i);if(was!==c){if(!was)came=Date.now();via.set(m.i,c);knock=null;if(was&&was!==upc&&![...via.values()].includes(was)){conns.delete(was);setTimeout(()=>was.close(),50)}} // he came back over a new connection: the old one is dead
+      st.set(m.i,m.p);seen.set(m.i,Date.now());fire();all({i:m.i,p:m.p},c)});
     c.on('close',()=>lostConn(c));c.on('error',()=>lostConn(c))}
-  function restart(ms){gen++;const g=gen;if(peer){const p=peer;peer=null;p.destroy()}conns.clear();for(const k of[...st.keys()])if(k!==sid)st.delete(k);seen.clear();host=false;full=false;link(false);fire();setTimeout(()=>{if(g===gen)claim()},ms)}
+  const hello=c=>{for(const[i,v]of st)put(c,{i,p:v},true)};
+  /* somebody can't get through to the holder: call him from here */
+  function reach(to){const p=peer;if(!p||p.destroyed||p.disconnected)return;const c=p.connect(to,{reliable:true,serialization:'json',metadata:{via:1}});if(!c)return;const g=gen;setTimeout(()=>{if(!c.open)c.close()},12000);c.on('open',()=>{if(g!==gen)return c.close();wire(c);hello(c)})}
+  function bye(){all({x:'move'},null,true)}
+  function restart(ms){gen++;const g=gen;if(peer){const p=peer;peer=null;setTimeout(()=>p.destroy(),60)}conns.clear();via.clear();upc=null;duel=0;lost=0;knock=null;for(const k of[...st.keys()])if(k!==sid)st.delete(k);seen.clear();host=false;full=false;if(how==='in')how='dial';link(false);fire();setTimeout(()=>{if(g===gen)claim()},Math.max(ms,120))}
+  const again=(p,g)=>p.on('disconnected',()=>setTimeout(()=>{if(g===gen&&!p.destroyed&&p.disconnected)try{p.reconnect()}catch{}},1500)); // the introducer hung up: ring again, the friends already here don't notice
+  /* how much would be lost if this lobby moved */
+  const weight=()=>st.size+([...st.values()].some(v=>v.st==='game'||v.st==='horse')?100:0);
   function claim(){ // try to hold the lobby; if someone already does, join them
-    const g=++gen,p=peer=new Peer(ID,SIGNAL);
-    p.on('open',()=>{if(g!==gen)return;host=true;link(true);fire()});
-    p.on('connection',c=>{c.on('open',()=>{if(g!==gen)return;conns.set(c,'');wire(c);for(const[i,v]of st)put(c,{i,p:v},true)})});
-    p.on('disconnected',()=>setTimeout(()=>{if(g===gen&&!p.destroyed&&p.disconnected)p.reconnect()},1500));
-    p.on('error',e=>{if(g!==gen)return;if(e.type==='unavailable-id'&&!host){p.destroy();join()}else if(!host)restart(2500)})}
+    const g=++gen,p=peer=new Peer(ID,SIGNAL);again(p,g);
+    p.on('open',()=>{if(g!==gen)return;host=true;lost=0;duel=0;fails=0;say('in');link(true);fire()});
+    p.on('connection',c=>{if(g!==gen)return;const M=c.metadata;
+      if(M&&M.duel){const w=weight();if(isFinite(M.duel)&&(w<M.duel||w===M.duel&&sid<String(M.sid))){bye();setTimeout(()=>{if(g===gen)restart(3200)},150)}return} // two lobbies with one name: the smaller one gives way
+      let ok=false;c.on('open',()=>{if(g!==gen)return;ok=true;if(knock===c.peer)knock=null;wire(c);hello(c)});
+      const ask=[...conns],t0=Date.now();let k=0;const next=()=>{if(ok||came>t0||g!==gen||!p.getConnection(c.peer,c.connectionId)&&k)return;if(!conns.size||k)knock=c.peer;fire();while(k<ask.length){const q=ask[k++];if(conns.has(q)&&q.open){put(q,{x:'reach',to:c.peer},true);setTimeout(next,4500);return}}setTimeout(()=>{if(knock===c.peer){knock=null;fire()}},20000)};setTimeout(next,4500)});
+    p.on('error',e=>{if(g!==gen)return;
+      if(e.type==='unavailable-id'){if(!host){p.destroy();join();return}
+        // we lost touch for a moment and somebody else has opened a lobby under this name since. Sort out who moves
+        if(!duel){duel=Date.now();const q=new Peer(SIGNAL),done=()=>setTimeout(()=>q.destroy(),6000);q.on('open',()=>{q.connect(ID,{metadata:{duel:weight(),sid}});done()});q.on('error',()=>{})}
+        else if(Date.now()-duel>9000){bye();setTimeout(()=>{if(g===gen)restart(300)},150)}}
+      else if(!host)restart(2500)})}
   function join(){
-    const g=++gen,p=peer=new Peer(SIGNAL);
-    const give=setTimeout(()=>{if(g===gen&&!up)restart(300)},12000);
-    p.on('open',()=>{if(g!==gen)return;const c=p.connect(ID,{reliable:true,serialization:'json'});
-      c.on('open',()=>{if(g!==gen)return;clearTimeout(give);conns.set(c,'');wire(c);link(true);mine(true)})});
-    p.on('error',()=>{if(g===gen&&!up){clearTimeout(give);restart(1500)}})}
-  setInterval(()=>{mine();const t=Date.now();for(const[i,at]of[...seen])if(t-at>15000){let c=null;for(const[k,v]of conns)if(v===i)c=k;if(host&&c){conns.delete(c);c.close()}drop(i)}
-    if(up&&!host&&!seen.size)restart(300)},1000);
+    const g=++gen,p=peer=new Peer(SIGNAL);if(fails<1)say('found');again(p,g);
+    const slow=setTimeout(()=>{if(g===gen&&!up)say('blocked')},9000),give=setTimeout(()=>{if(g===gen&&!up){fails++;restart(300)}},24000);
+    const enter=c=>{if(g!==gen||up)return c.close();clearTimeout(slow);clearTimeout(give);fails=0;upc=c;wire(c);say('in');link(true);mine(true)};
+    p.on('open',()=>{if(g!==gen||up)return;const c=p.connect(ID,{reliable:true,serialization:'json'});c.on('open',()=>enter(c))});
+    p.on('connection',c=>{c.on('open',()=>enter(c))});   // one of the others got through to us
+    p.on('error',e=>{if(g===gen&&!up&&e.type!=='webrtc'){clearTimeout(slow);clearTimeout(give);restart(1500)}})}
+  /* a page in the background has its clocks slowed down, and then everyone thinks you left. A worker's clock keeps going */
+  const beat=()=>{mine();const p=peer;if(p&&p.open&&!p.disconnected&&++lost%5===0)try{p.socket.send({type:'HEARTBEAT'})}catch{}
+    const t=Date.now();for(const[i,at]of[...seen])if(t-at>15000){const c=via.get(i);drop(i);if(c&&c!==upc&&![...via.values()].includes(c)&&conns.delete(c))c.close()}
+    if(up&&!host&&!seen.size)restart(300)};
+  try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'])));w.onmessage=beat;w.onerror=()=>setInterval(beat,1000)}catch{setInterval(beat,1000)}
+  const wakeUp=()=>{const p=peer;if(!document.hidden&&p&&!p.destroyed&&p.disconnected&&(host||up))try{p.reconnect()}catch{}};document.addEventListener('visibilitychange',wakeUp);addEventListener('online',wakeUp);
   addEventListener('pagehide',()=>{all({i:sid,p:null},null,true);if(peer)peer.destroy()});
   addEventListener('pageshow',e=>{if(e.persisted)restart(0)});
   claim();
-  return{peers,connected:()=>up,full:()=>full,onPeers(f){subs.push(f);fire()},onConnection(f){links.push(f);setTimeout(()=>f(up))},
+  return{peers,connected:()=>up,full:()=>full,how:()=>how,knock:()=>!!knock,onPeers(f){subs.push(f);fire()},onConnection(f){links.push(f);setTimeout(()=>f(up))},
     presence:async p=>{const o={...st.get(sid)};for(const k in p)if(p[k]===null)delete o[k];else o[k]=p[k];st.set(sid,o);fire();mine(!('n' in p||'q' in p))}}
 }
 </script>
@@ -2001,7 +2027,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='30',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='31',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv'.split(','),
@@ -2091,7 +2117,7 @@ function netFrame(dt,now){
    the ball, then publishes the next state of the game (HR.H) with a higher rev; everyone takes the
    highest rev they see. If the shooter vanishes, the first player still here moves the game along.
    ============================================================ */
-const WORD='HORSE',HZMAX=8,SETTIME=30,MATCHTIME=20,GONE=8;
+const WORD='HORSE',HZMAX=8,SETTIME=30,MATCHTIME=25,GONE=8,RING=.6;
 const HR={on:false,H:null,acc:0,turnT:0,att:null,pub:false,sent:0,gone:[],pk:[],quit:new Set,tell:()=>{}};
 /* H: id, rev, by (who wrote it), ps [[peer,name,letters,left]], set (setter), cur (shooting now), todo (still to match), spot {x,z,k}, any (someone missed), over (winner or -1), last (what just happened) */
 const inH=(H,i)=>H.ps[i][2]<WORD.length&&!H.ps[i][3];
@@ -2127,7 +2153,7 @@ function hzTake(h){
   HR.H=S.hz=h;HR.turnT=0;HR.sent=0;HR.att={L:null,res:null,wait:0,fl:0,floor:false,ready:false,spot:null};S.shot=null;
   h.ps.forEach((q,i)=>{const p=S.p[i];p.gh=q[2]>=WORD.length;p.off=!!q[3];p.fly=false});
   if(h.over>=0){S.over=true;S.winner=h.over;S.phase='over';S.pt=0;S.b.state='loose';S.b.holder=-1;ev('over')}
-  else{const b=S.b,p=S.p[h.cur],d=hyp(b.x-p.x,b.z-p.z);give(h.cur,'triple');b.bt=clamp(d/7,.4,1.4);b.arc=true;if(h.cur===ME)ev('bell')}
+  else{const b=S.b,p=S.p[h.cur],d=hyp(b.x-p.x,b.z-p.z);give(h.cur,'dribble');b.bt=clamp(d/9,.3,.9);b.arc=true;HR.want='';if(h.cur===ME)ev('bell')}
   HR.tell(h)}
 function hzCommit(made){
   const H=HR.H,gone=HR.gone.map((g,i)=>g>GONE&&i!==ME&&inH(H,i)?i:-1).filter(i=>i>=0),h=hzRules(H,made,HR.att.spot,gone);
@@ -2135,17 +2161,18 @@ function hzCommit(made){
 /* shooting: the setter may do anything, everyone else repeats it */
 const hzKey=k=>({step:'F',float:'T'}[k]||'R'),hzNeed=k=>'Hold '+hzKey(k)+', let go in the green';
 function hzShoot(c){
-  const H=HR.H,p=S.p[ME],b=S.b,a=HR.att;if(H.over>=0||H.cur!==ME||S.shot||a.L||a.res!==null||b.holder!==ME||b.blend>0||p.y>0)return;
+  const H=HR.H,p=S.p[ME],b=S.b,a=HR.att;if(H.over>=0||H.cur!==ME||S.shot||a.L||a.res!==null||b.holder!==ME)return;if(b.blend>0||p.y>0){HR.want=c;return}   // the ball is still on its way: remember it, as long as the key is down
   let k=c==='F'?'step':c==='T'?'float':rimKind(p);
-  if(H.spot){if(!a.ready)return;if(c!==hzKey(H.spot.k)){ev('msg',['Same shot!',hzNeed(H.spot.k)]);return}k=H.spot.k}
+  if(H.spot){if(!a.ready){ev('msg',['Get to the ring',hzNeed(H.spot.k)]);return}if(c!==hzKey(H.spot.k)){ev('msg',['Same shot!',hzNeed(H.spot.k)]);return}k=H.spot.k}
   else if(k==='float'&&isThree(p)){ev('msg',['Get closer','Floaters are from inside the arc']);return}
-  const hop=k==='step'?T.stepHop:k==='float'?T.floatHop:0;a.spot={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100,k};
-  S.shot={i:ME,kind:k,t:0,pts:isThree(p)?2:1,res:null,rt:0,hop,up:false,cpuAt:9};S.grade=null;if(DRIVE[k])planDrive(S.shot,p,null);if(hop||DRIVE[k])ev('step');
+  const hop=k==='step'?T.stepHop:k==='float'?T.floatHop:0;b.mv=b.mq=b.rb=0;p.pv=0;a.spot={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100,k};
+  S.shot={i:ME,kind:k,t:0,pts:isThree(H.spot||p)?2:1,res:null,rt:0,hop,up:false,cpuAt:9};S.grade=null;if(DRIVE[k])planDrive(S.shot,p,null);if(hop||DRIVE[k])ev('step');
   if(k==='step'){const d=hoopD(p)||1,tx=clamp(p.x+(p.x-HX)/d*T.stepDist,-CW+.5,CW-.5),tz=clamp(p.z+(p.z-HZ)/d*T.stepDist,.5,CL-.5);p.vx=(tx-p.x)/hop;p.vz=(tz-p.z)/hop}
+  if(H.spot&&!hop&&!DRIVE[k]){p.vx=(H.spot.x-p.x)*3;p.vz=(H.spot.z-p.z)*3}                          // last half step onto the exact spot
   hzGather();b.mode='prep'}
 function hzGather(){const b=S.b;b.gx=b.x;b.gy=b.y;b.gz=b.z;b.blend=1;b.bt=.24;b.arc=false}
 function hzAct(c){
-  const p=S.p[ME],u=c.toUpperCase();if(c==='r'||c==='f'||c==='t')return letGoKey(ME,c);
+  const p=S.p[ME],u=c.toUpperCase();if(c==='r'||c==='f'||c==='t'){if(HR.want===u)HR.want='';return letGoKey(ME,c)}
   if(HOLD[u]){if(c===u)p.keys|=HOLD[u];else p.keys&=~HOLD[u]}
   else if(c==='R'||c==='F'||c==='T')hzShoot(c);
   else if(c==='J'&&!p.gh&&p.y===0&&p.land<=0&&S.b.holder!==ME){p.vy=T.jump;p.jumped=true;ev('jump')}}
@@ -2154,12 +2181,13 @@ function hzStep(dt){
   for(const p of S.p){p.px=p.x;p.py=p.y;p.pz=p.z;p.pf=p.f}b.px=b.x;b.py=b.y;b.pz=b.z;
   // your own player
   me.ix=me.iz=0;me.sp=false;
-  if(mine&&H.spot&&!a.L){if(!a.spot){const d=go(me,H.spot.x,H.spot.z,.5);me.sp=d>1.5;if(b.mode==='triple'&&d>.3)b.mode='tuck';if(!a.ready&&d<.12&&b.blend<=0){a.ready=true;b.mode='hold'}}}
-  else if(H.over<0)keysToMove(me);
+  if(H.over<0)keysToMove(me);                                                                  // always yours to move; the ring on the floor says where the shot has to come from
+  if(mine&&H.spot&&!a.spot&&!S.shot)a.ready=hyp(me.x-H.spot.x,me.z-H.spot.z)<RING;
+  if(mine&&HR.want&&b.blend<=0){const c=HR.want;HR.want='';if(me.y===0)hzShoot(c);else HR.want=c}
   if(mine&&b.holder===ME&&b.state==='held'&&!S.shot)handle(me,dt);
   if(me.gh)me.y=0;movePlayer(me,dt);if(me.gh)me.y=hzFloat(ME);
   if(mine&&b.holder===ME){me.x=clamp(me.x,-CW+.1,CW-.1);me.z=clamp(me.z,.1,CL-.1)}
-  if(!mine&&!me.gh)S.p.forEach((o,i)=>{if(i===ME||o.gh||o.off)return;const dx=me.x-o.x,dz=me.z-o.z,d=hyp(dx,dz)||.01,w=(i===H.cur?.85:.6)-d;if(w>0){me.x+=(dx||.01)/d*w*.2;me.z+=dz/d*w*.2}});
+  if(!mine&&!me.gh&&hyp(me.ix,me.iz)>.2)S.p.forEach((o,i)=>{if(i===ME||o.gh||o.off)return;const dx=me.x-o.x,dz=me.z-o.z,d=hyp(dx,dz)||.01,w=(i===H.cur?.85:.6)-d;if(w>0){me.x+=(dx||.01)/d*w*.2;me.z+=dz/d*w*.2}});
   S.p.forEach((p,i)=>{if(i!==ME)hzRemote(p,i,dt)});
   // the shot
   if(mine){const s=S.shot;if(s){s.t+=dt;runShot(s,dt);
@@ -2277,7 +2305,7 @@ function hhud(dt){
   const tags=$('tags').children,M=lastVP;if(M)S.p.forEach((o,i)=>{if(o.off)return;const Y=o.y+2.02*tall(o),w=M[3]*o.x+M[7]*Y+M[11]*o.z+M[15],t=tags[i];if(w<=.3){t.style.opacity=0;return}t.style.opacity='';
     t.style.transform=`translate(${((M[0]*o.x+M[4]*Y+M[8]*o.z+M[12])/w*.5+.5)*innerWidth}px,${(.5-(M[1]*o.x+M[5]*Y+M[9]*o.z+M[13])/w*.5)*innerHeight}px) translate(-50%,-100%)`});
   const left=Math.max(0,Math.ceil((H.spot?MATCHTIME:SETTIME)-HR.turnT)),busy=S.shot||a.L||a.res!==null;
-  const note=H.over>=0?'':mine?(busy?'':H.spot?(a.ready?'Match the '+shotName(H.spot)+': '+hzNeed(H.spot.k).toLowerCase().replace(/\b[rft]\b/,k=>k.toUpperCase())+' ('+left+')':'Your turn to match the '+shotName(H.spot)):'Your turn: make any shot, from anywhere ('+left+')'):H.spot?hname(H.cur)+' has to match the '+shotName(H.spot):hname(H.cur)+' is picking a shot';
+  const note=H.over>=0?'':mine?(busy?'':H.spot?(a.ready?'Match the '+shotName(H.spot)+': '+hzNeed(H.spot.k).toLowerCase().replace(/\b[rft]\b/,k=>k.toUpperCase())+' ('+left+')':'Your turn: dribble to the glowing ring and match the '+shotName(H.spot)+' ('+left+')'):'Your turn: make any shot, from anywhere ('+left+')'):H.spot?hname(H.cur)+' has to match the '+shotName(H.spot):hname(H.cur)+' is picking a shot';
   show('note',!!note);if(note)put('note',note);$('note').style.top='18px';
   $('legs').firstElementChild.style.transform=`scaleX(${p.st})`;$('legs').className=p.st<.12||p.wait>T.regenDelay?'t':'';$('legs').style.backgroundImage='';
   show('wait',H.over<0&&!mine&&HR.gone[H.cur]>1.5);put('wait','Waiting for '+hname(H.cur)+'…');
@@ -2321,7 +2349,7 @@ const press=c=>N.on?netPress(c):HR.on?hzAct(c):act(ME,c);
 function letGo(){for(const c of down){const k=CODE[c];if(k&&LIFT(k)&&started)press(k.toLowerCase())}down.clear()}
 addEventListener('keydown',e=>{
   if(typing(e)||e.ctrlKey||e.metaKey||e.altKey)return;const c=CODE[e.code],menuUp=!$('menu').hidden;
-  if(!c&&!/^(KeyP|KeyM|Escape)$/.test(e.code))return;if(started&&!menuUp)e.preventDefault();if(e.repeat)return;
+  if(!c&&!/^(KeyP|KeyM|Escape)$/.test(e.code))return;if(started&&!menuUp)e.preventDefault();if(e.repeat&&(down.has(e.code)||!HOLD[c]))return;
   if(e.code==='KeyM')return mute();if(!started)return;
   if(e.code==='KeyP'||e.code==='Escape')return S.over?0:pause($('menu').hidden);
   if(menuUp||S.over||!c)return;down.add(e.code);press(c);
@@ -2401,11 +2429,12 @@ function lobbyTick(){
   if(ask&&!others().some(p=>p.peer===ask.to)){ask=null;tell({ask:null})}
 }
 function drawLobby(){
-  if(!lob)return;const l=others(),m=me(),ul=$('ll');
-  const key=JSON.stringify([status,ask,tsize,side,pos,S.level,N.room&&N.room.full(),m&&m.peer,l.map(p=>{const q=p.presence;return[p.peer,q.nm,q.st,q.v,q.ask,q.sd,q.po]})]);if(key===shown&&ul.dataset.on)return;shown=key;ul.dataset.on=1;ul.textContent=''; // redraw only on a real change, so a click never lands on a button being replaced
+  if(!lob)return;const l=others(),m=me(),ul=$('ll'),R=N.room,say2=!R||status!=='Connecting…'?status:R.how()==='found'?'Found the lobby. Connecting you to your friends…':R.how()==='blocked'?'Found the lobby, but one of your networks is blocking the direct connection. Still trying. If this stays here: turn off any VPN, or switch to other Wi-Fi or a phone hotspot.':status,
+    newer=l.some(p=>+p.presence.v>+VER),knock=R&&R.knock()?' Someone is trying to join, but their network can’t reach yours yet.':'';if(newer)update();
+  const key=JSON.stringify([say2,knock,newer,ask,tsize,side,pos,S.level,N.room&&N.room.full(),m&&m.peer,l.map(p=>{const q=p.presence;return[p.peer,q.nm,q.st,q.v,q.ask,q.sd,q.po]})]);if(key===shown&&ul.dataset.on)return;shown=key;ul.dataset.on=1;ul.textContent=''; // redraw only on a real change, so a click never lands on a button being replaced
   const free=l.filter(p=>p.presence.v===VER&&p.presence.st==='lobby'),sg=$('sg'),to=ask&&l.find(p=>p.peer===ask.to),off=!N.room||!m;
   const full=N.room&&N.room.full(),hz=$('hz');hz.disabled=off||!free.length||!!ask||full;hz.textContent=free.length&&!off?'Start HORSE ('+Math.min(HZMAX,free.length+1)+' players)':'Start HORSE';
-  $('ls').textContent=status||(full?'This lobby is full: 8 players at most.':free.length>1?free.length+' friends are here. Start a team game or HORSE, or pick someone for a 1v1.':free.length?clean(free[0].presence.nm)+' is here. Either of you can start.':'Nobody else is here yet. Send your friend the lobby link. Once they open it, you can start.');
+  $('ls').textContent=(newer?'You have an older version than your friends. Refresh this page to play with them.':'')||say2||(full?'This lobby is full: 8 players at most.':free.length>1?free.length+' friends are here. Start a team game or HORSE, or pick someone for a 1v1.':free.length?clean(free[0].presence.nm)+' is here. Either of you can start.':'Nobody else is here yet. Send your friend the lobby link. Once they open it, you can start.')+(status?'':knock);
   {const l2=here(),tg=$('tg'),v=tsize+'v'+tsize,ps=seats(tsize,l2.slice(0,2*tsize)),nm=t=>ps.map((p,i)=>tm(i)===t?(p?p.nm+' ('+POS[p.po].s+')':'CPU'):null).filter(x=>x).join(', ');tg.textContent='Start '+v;tg.disabled=off||!free.length||!!ask||full;
     $('tn').textContent=free.length&&!off?TEAM[0]+': '+nm(0)+'. '+TEAM[1]+': '+nm(1)+'.'+(ps.includes(0)?' CPU level: '+LEVELS[S.level].name+'.':'')+(l2.length>2*tsize?' Room for '+2*tsize+', so the last to join sit out.':''):'CPU players fill any empty spots. To play '+v+' on your own, go back and press Play the CPU.'}
   sg.hidden=!ask&&free.length>1;sg.disabled=!ask&&(off||!free.length);
@@ -2413,11 +2442,13 @@ function drawLobby(){
   sg.onclick=()=>{wake();if(ask){ask=null;tell({ask:null});drawLobby()}else if(free.length){status='';challenge(free[0].peer)}};
   for(const p of l){const q=p.presence,li=document.createElement('li'),n=document.createElement('span'),sm=document.createElement('small'),bs=document.createElement('span');n.textContent=clean(q.nm);li.append(n,bs);
     const btn=(t,f,c)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;if(c)b.className=c;bs.append(b,' ')};
-    if(q.v!==VER)sm.textContent='Has an older version open, needs a refresh';else if(q.st==='game')sm.textContent='In a game';else if(q.st==='horse')sm.textContent='Playing HORSE';
+    if(q.v!==VER)sm.textContent=+q.v>+VER?'Has a newer version. Refresh your page':'Has an older version open, needs a refresh';else if(q.st==='game')sm.textContent='In a game';else if(q.st==='horse')sm.textContent='Playing HORSE';
     else{sm.textContent=POS[okPos(q.po)].n+(q.sd===0||q.sd===1?', wants '+TEAM[q.sd]:', in the lobby');if(!ask&&free.length>1)btn('1v1',()=>{wake();status='';challenge(p.peer)})}
     if(sm.textContent)n.append(sm);ul.append(li)}
 }
 $('fr').onclick=()=>enterLobby();$('bk').onclick=()=>{lob=false;ask=null;tell({st:null,ask:null,ok:null});toFront()};
+/* a friend has a newer version: fetch it and reload, once */
+function update(){let was='';try{was=sessionStorage.getItem('bb-up')||'';if(was===VER)return;sessionStorage.setItem('bb-up',VER)}catch{return}fetch(location.pathname,{cache:'reload'}).then(q=>{if(q.ok&&lob)location.reload()}).catch(()=>{})}
 function lost(why){const n=N.name;toFront();enterLobby();status=why||n+' left the game.';drawLobby()}
 
 /* main loop: fixed steps, drawn in between for smooth motion on any refresh rate */
