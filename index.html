@@ -230,7 +230,7 @@ const POS=[
   {n:'Small forward',s:'SF',k:1,  spd:1,   steal:1,  safe:1,  three:1,   mid:1,   lay:1,  dunk:1,  reach:1,  wind:1,   mass:1,  d:'Does a bit of everything, with no weak spot.'},
   {n:'Center',       s:'C', k:1.11,spd:.9, steal:.75,safe:1.2,three:.72, mid:.9,  lay:1.12,dunk:1.35,reach:1.18,wind:.85,mass:1.4,d:'Tallest and strongest. Dunks, blocks and rebounds best. Slow, and shaky from three.'},
   {n:'Shooting guard',s:'SG',k:.975,spd:1.05,steal:1.05,safe:.85,three:1,  mid:1.02,lay:1.08,dunk:1.4,reach:.97,wind:1.05,mass:.92,dr:2,d:'The dunker. Hold Shift + R from twice as far out as anybody else and he takes off.'},
-  {n:'Power forward', s:'PF',k:1.055,spd:.95,steal:.85,safe:1.1,three:1,  mid:1,   lay:1.08,dunk:1.2,reach:1.10,wind:.92,mass:1.22,d:'A big man who can shoot. Only centers are taller and stronger, and he hits threes like a small forward.'}];
+  {n:'Power forward', s:'PF',k:1.055,spd:.95,steal:.85,safe:1.1,three:1,  mid:1,   lay:1.05,dunk:1.12,reach:1.07,wind:.92,mass:1.22,d:'A big man who can shoot. Only centers are taller and stronger, and he hits threes like a small forward.'}];
 const POSN=[0,3,1,4,2],bigMan=p=>at(p).s==='C'||at(p).s==='PF',dunkFrom=p=>T.dunkRange*(at(p).dr||1);   // POSN: guards first, for menus
 const at=p=>S.hz?POS[1]:POS[p.pos],tall=p=>POS[p.pos].k; // in HORSE everyone shoots the same
 const hyp=Math.hypot, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, R=()=>{let t=S.seed=(S.seed+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}, rnd=(a=1,b)=>b===undefined?R()*a:a+R()*(b-a), vrnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -2067,8 +2067,8 @@ function moveCam(dt,ball,al){
   if(S.demo){const a=S.time*.07;tx=-3.5+Math.sin(a)*3.5;tz=15.5;ty=3.4;lx=-1.6;lz=3;ly=1.7}
   if(S.fight){let up=S.p.filter(p=>!p.ko);if(up.length<2)up=S.p;const X=up.map(p=>p.x),Z=up.map(p=>p.z),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),mx=(x0+x1)/2,mz=(z0+z1)/2,g=hyp(x1-x0,z1-z0);tx=mx+.5;tz=mz+4.0+g*.55+back;ty=2.35;lx=mx;lz=mz-.4;ly=1.05}
   if(S.phase==='over'){const w=S.p[S.winner],a=S.pt*.35+.4;tz=Math.max(1.0,w.z+Math.cos(a)*4.4);tx=w.x+(Math.sin(a)<0?-1:1)*Math.sqrt(Math.max(1,4.4*4.4-(tz-w.z)*(tz-w.z)));if(Math.cos(a)>0&&w.z+Math.cos(a)*4.4>1.0)tx=w.x+Math.sin(a)*4.4;ty=2;lx=w.x;lz=w.z;ly=1.2}
-  if(S.p.length>2&&!S.hz&&!S.demo&&!S.fight&&S.phase!=='over'){const W=Math.tan(.40)*asp*.90;let need=0,a=1e9,b=-1e9;for(const p of S.p){a=Math.min(a,p.x);b=Math.max(b,p.x)}tx=lerp(tx,(a+b)/2,.45);for(const p of S.p)need=Math.max(need,p.z+Math.max(3.6,Math.abs(p.x-tx)/W+.6));
-    const pb=spr(cam,'pb',clamp(need-tz,0,8),3.2,1,Math.max(dt,1e-4))*(1-.92*clamp(cam.dk||0,0,1));tz+=pb;ty+=pb*.16;lz+=pb*.10}
+  if(S.p.length>2&&!S.hz&&!S.demo&&!S.fight&&S.phase!=='over'){const W=Math.tan(.40)*asp*.86;let need=0,a=1e9,b=-1e9;for(const p of S.p){a=Math.min(a,p.x);b=Math.max(b,p.x)}tx=lerp(tx,(a+b)/2,.72);for(const p of S.p)need=Math.max(need,p.z+p.vz*.2+Math.max(5.3,Math.abs(p.x+p.vx*.2-tx)/W+.8));
+    const pb=spr(cam,'pb',clamp(need-tz,0,9),4,1,Math.max(dt,1e-4))*(1-.92*clamp(cam.dk||0,0,1));tz+=pb;ty+=pb*.16;lz+=pb*.10;lx=lerp(lx,tx,.80)}
   const e=1-Math.exp(-(S.phase==='over'?2.5:5.2)*dt),e2=1-Math.exp(-6.5*dt);
   const w=S.phase==='over'?3:6.4;if(dt>0)for(const[k,v,q]of[['x',tx,w],['y',ty,w],['z',tz,w],['lx',lx,w*1.15],['ly',ly,w*1.15],['lz',lz,w*1.15]]){if(cam[k+'_']===undefined)cam[k+'_']=0;spr(cam,k,v,q,1,dt)}
 }
@@ -2322,7 +2322,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='37',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='38',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch,call,cb,cbT,rec,cbk,kbT'.split(','),
