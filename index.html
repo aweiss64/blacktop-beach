@@ -139,7 +139,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
     <dt>Shot clock</dt><dd>15 seconds, starting on the check pass. It resets when the ball changes hands or a rebound comes off the rim.</dd>
     <dt>Rebounds</dt><dd><kbd>Space</kbd> while it’s in the air, <kbd>R</kbd> once it’s loose on the floor and somebody else is after it. If nobody is, run up to it and you pick it up on your own. Go for it together and it’s a tie ball.</dd>
     <dt>Boxing</dt><dd>Get fouled 3 times and the gloves go on, inside the three-point line. <kbd>R</kbd> jab, uppercut, rib shot in order. <kbd>Q</kbd> left hook, <kbd>E</kbd> right hook. 8 hits wins; the loser’s sprint bar is cut in half.</dd>
-    <dt>Fouls</dt><dd>Hitting someone with <kbd>R</kbd> when he doesn’t have the ball, or running into a shooter: free throw. Reaching through a body, sprinting into a man who’s standing still, jumping over his back or running him over: the other team’s ball. All of them count toward the 3.</dd>
+    <dt>Fouls</dt><dd>Hitting someone with <kbd>R</kbd> when he doesn’t have the ball, or running into a shooter: free throw. Reaching through a body, or sprinting into a man who’s standing still while you have the ball: the other team’s ball. All of these count toward the 3. Pushing for position and going over somebody’s back are never called.</dd>
     <dt>Bodies</dt><dd>Run into someone and you slow down; hit hard and you lose your balance. Go around, not through. Centers shove, point guards get shoved.</dd>
     <dt>Screens</dt><dd>In 2v2 and 3v3, run into the man guarding your teammate with the ball and you set a screen. Keep still to hold it, step away to roll. If he hits it he’s stuck; he gets through only by sprinting around it half a second before you’re set. One in ten is called illegal.</dd>
     <dt>Boxing out</dt><dd>When a shot goes up, stand between your man and the hoop. You seal him off on your own, and he can’t reach over you.</dd>
@@ -171,7 +171,7 @@ const T = { // tuning knobs
   screenSet: .26, screenHold: .7, screenSee: .5, screenFoul: .1, // screens: seconds to plant; how long a man who runs into one is stuck; sprinting around it this long before it's set gets him through; chance of an illegal screen
   hitRange: 1.05, reachFoul: .5,                              // R this close to someone without the ball is a foul; chance that reaching through a body is one
   chargeSpeed: 2.65, chargeSet: .25, noCharge: 1.4,             // running this fast into someone who has stood still this long is a charge, except this close to the hoop
-  shotBump: 2.7, pushSpeed: 3.45,                              // running into a shooter; running someone over away from the ball
+  shotBump: 2.7,                              // running into a shooter
   brawlHits: 8, brawlTime: 75,                                               // team brawl: hits to drop a player
   foulsToFight: 3, koHits: 8, koTie: .12, fightTime: 45, loserBar: .5,       // boxing
   maxTies: 3, makeTake: 4,                                   // make it, take it once anyone has this many points
@@ -363,8 +363,6 @@ function contactFoul(p,o,nx,nz){
   if(p.scr||o.scr)return false;const b=S.b,s=S.shot,into=p.vx*nx+p.vz*nz,back=-(o.vx*nx+o.vz*nz),sp=hyp(p.vx,p.vz)||1;
   if(b.holder===p.i){if(into>T.chargeSpeed&&into/sp>.8&&o.set>T.chargeSet&&o.y===0&&hoopD(o)>T.noCharge){hit(o,nx,nz,.8);call(o.i,p.i,'Charge');return true}return false}
   if(s&&s.i===o.i&&b.holder===o.i&&into>T.shotBump&&into>back&&p.set<=0){hit(o,nx,nz,.6);call(o.i,p.i,'Shooting foul',true);return true}
-  if(p.jumped&&p.y>.08&&b.state==='loose'&&into>.6&&sealed(p)>.55){hit(o,nx,nz,.5);call(o.i,p.i,'Over the back');return true}
-  if(p.y===0&&into>T.pushSpeed&&back<.8&&b.holder!==o.i&&S.time-o.hitT>.4){hit(o,nx,nz,.9);call(o.i,p.i,'Pushing foul');return true}
   return false}
 function give(i,mode){const b=S.b,p0=S.p[i],h=hyp(b.x-S.p[i].x,b.z-S.p[i].z);b.bt=clamp(h/5,.2,.34);b.pk=0;b.gx=b.x;b.gy=b.y;b.gz=b.z;b.blend=1;b.state='held';b.holder=i;b.mode=mode;b.last=i;b.ph=.1;b.sn=undefined;b.side=b.sideT=b.side>=0?1:-1;b.ft=false;b.touched=false;b.ties=0;b.lt=0;b.tip=false;S.p.forEach(p=>p.claim=-1);b.mv=b.mq=0;b.mt=b.it=b.mn=0;b.mlt=-9;b.bp=b.ck=b.rb=0;b.ox=b.hh=undefined;b.sco=-1;p0.rch=-9;p0.gt=0;p0.pv=0;p0.kd=0;p0.jt=-9;p0.ls=0;p0.ai.hd=undefined}
 function grab(i){
@@ -2053,7 +2051,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='32',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='33',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch'.split(','),
