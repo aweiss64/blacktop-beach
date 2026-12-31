@@ -160,7 +160,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
     <dt><kbd>Space</kbd></dt><dd>Jump to shrink it more, or time it just before they let go, up close, for a block. Miss and you’re slow to recover. That goes for layups and dunks too.</dd>
     <dt>The check</dt><dd>Play never stops. Your ball: run it back out past the arc. A defender bounces it to you and play is on. On defense, walk over the ball to grab it and <kbd>Space</kbd> bounces it to him. In 2v2 and 3v3 the man up top can’t dribble: he passes it in with <kbd>Space</kbd>.</dd>
     <dt>Triple threat</dt><dd>Catch it or pick it up and you hold it. Tap a direction to jab step that way, hold it to drive. Defenders can bite.</dd>
-    <dt>Dribble moves</dt><dd>They come from how you move. <kbd>A</kbd> then <kbd>D</kbd> crosses over; keep going back and forth to string crossovers, between the legs and behind the back. Cut across a defender at speed to spin. Let go on a drive to hesitate.</dd>
+    <dt>Dribble moves</dt><dd>They come from how you move, and he mixes them up. <kbd>A</kbd> then <kbd>D</kbd> crosses over, goes between the legs or behind the back; keep going back and forth to string them together. Let go in the middle of a drive and he hesitates: stands up tall, or stutters his feet. Push again to blow by. Go back the way you came against a defender and he shows him a half spin; cut across one at speed for the full spin. Stand still with a man in front of you and he sizes him up on his own.</dd>
     <dt>Shot clock</dt><dd>15 seconds, starting on the check pass. It resets when the ball changes hands or a rebound comes off the rim.</dd>
     <dt>Rebounds</dt><dd><kbd>Space</kbd> while it’s in the air, <kbd>R</kbd> once it’s loose on the floor and somebody else is after it. If nobody is, run up to it and you pick it up on your own. Go for it together and it’s a tie ball.</dd>
     <dt>Boxing</dt><dd>Get fouled 3 times and the gloves go on, inside the three-point line. <kbd>R</kbd> jab, uppercut, rib shot in order. <kbd>Q</kbd> left hook, <kbd>E</kbd> right hook. 8 hits wins; the loser’s sprint bar is cut in half. Every punch costs energy: swing wildly and your arms slow down. Take 3 in a row and you’re knocked back, safe for a second, and it’s your chance. If you’re behind your hands get a little quicker, and 2 or more behind, your first punch after a knockback counts double.</dd>
@@ -259,6 +259,8 @@ const ev=(k,v)=>S.ev.push([k,v]);
 const who=(i,you,them)=>({i,you,them}),whoT=(i,you,them)=>({i,you,them,tm:1}); // whoT: i is a team. // '@' in them = the other player's name
 
 /* ---------- ball physics: used live and to look ahead ---------- */
+/* how much of its speed it keeps off the floor. Dropped from head height a real one comes back up past the waist; the harder it hits, the more it flattens and loses. Undone by hardFor: how hard it has to hit to come up at v */
+const keep=v=>.84-.011*Math.min(v,16),hardFor=v=>(.84-Math.sqrt(Math.max(.02,.7056-.044*v)))/.022;
 function stepBall(b,dt,ghost){
   let hit=0;
   b.x+=b.vx*dt; b.z+=b.vz*dt; b.y+=b.vy*dt-.5*G9*dt*dt; b.vy-=G9*dt;
@@ -275,8 +277,8 @@ function stepBall(b,dt,ghost){
     const bz=clamp(b.z,1.2,1.35);nx=b.x;ny=b.y-HY;nz=b.z-bz;d=hyp(nx,ny,nz);
     if(d<BR+.03&&d>1e-6)hit=bounce(b,nx/d,ny/d,nz/d,BR+.03-d,.5)||hit;
   }
-  if(b.y<BR){b.y=BR; if(b.vy<0){const v=-b.vy; b.vy=v>.7?v*.70:0; b.vx*=.84;b.vz*=.84; if(v>.7)hit=3;}
-    if(b.vy===0){const k=Math.exp(-1.0*dt);b.vx*=k;b.vz*=k}}
+  if(b.y<BR){b.y=BR; if(b.vy<0){const v=-b.vy; b.vy=v>.62?v*keep(v):0; if(v>.62){const g=lerp(.93,.82,clamp(v/6,0,1));b.vx*=g;b.vz*=g;hit=3}}
+    if(b.vy===0){const k=Math.exp(-.75*dt);b.vx*=k;b.vz*=k}}
   return hit;
 }
 function bounce(b,nx,ny,nz,pen,e){
@@ -294,7 +296,7 @@ const clearGlass=(b,v)=>{if(b.z>1.24||v.vz<=0)return true;for(const z of[.93,1.0
   over=(b,hi)=>{for(let k=0;k<30&&!clearGlass(b,aim(b,HX,HZ,hi));k++)hi+=.2;return hi},offBack=p=>p.z<1.2&&Math.abs(p.x)<1.35;
 /* a bounce shot: thrown down hard enough that it comes up off the floor, over the rim and down through it */
 function aimBounce(b,tx,tz){
-  const d=hyp(tx-b.x,tz-b.z),top=HY+.55+d*.09,vu=Math.sqrt(2*G9*(top-BR)),vd=vu/.70,vy=-Math.sqrt(Math.max(1,vd*vd-2*G9*(b.y-BR))),t=(vd+vy)/G9+.84*(vu/G9+Math.sqrt(2*(top-HY)/G9));let vx=(tx-b.x)/t,vz=(tz-b.z)/t;
+  const d=hyp(tx-b.x,tz-b.z),top=HY+.55+d*.09,vu=Math.sqrt(2*G9*(top-BR)),vd=hardFor(vu),vy=-Math.sqrt(Math.max(1,vd*vd-2*G9*(b.y-BR))),t=(vd+vy)/G9+.82*(vu/G9+Math.sqrt(2*(top-HY)/G9));let vx=(tx-b.x)/t,vz=(tz-b.z)/t;
   for(let k=0;k<4;k++){const c={x:b.x,y:b.y,z:b.z,vx,vy,vz};let n=0;for(let s=0;s<500&&!(n&&c.vy<0&&c.y<HY);s++)if(stepBall(c,DT,true)===3)n++;vx+=(tx-c.x)/t;vz+=(tz-c.z)/t}
   return{vx,vy,vz}}
 function aimMiss(b,hi=0,bn=0){ // pick an off-target shot that really does stay out
@@ -706,7 +708,7 @@ function shielded(p,o,b){const dx=b.x-p.x,dz=b.z-p.z,l=dx*dx+dz*dz||1,t=clamp(((
    d: seconds from the decision to letting go, l: how much of that is the load, v: metres a second */
 const PASS={chest:{d:.205,l:.115,v:11.2},bounce:{d:.215,l:.12,v:9.4},over:{d:.29,l:.175,v:12},side:{d:.20,l:.11,v:10.6}};
 /* a bounce pass: how hard to throw it at the floor so that it comes up into his hands at height h just as it gets to him, d metres away. Gravity and the floor do the rest */
-function bounceDown(y0,h,d,v){let lo=.03,hi=.97,t1=0,vy=0,T0=1;for(let k=0;k<22;k++){const f=(lo+hi)/2;T0=d*(f+(1-f)/.84)/v;t1=f*d/v;const t2=T0-t1,vb=(y0-BR)/t1+G9*t1/2;vy=-((y0-BR)/t1-G9*t1/2);if(BR+.70*vb*t2-G9*t2*t2/2>h)lo=f;else hi=f}return clamp(vy,-12,3)}
+function bounceDown(y0,h,d,v){let lo=.03,hi=.97,t1=0,vy=0,T0=1;for(let k=0;k<22;k++){const f=(lo+hi)/2;T0=d*(f+(1-f)/.82)/v;t1=f*d/v;const t2=T0-t1,vb=(y0-BR)/t1+G9*t1/2;vy=-((y0-BR)/t1-G9*t1/2);if(BR+keep(vb)*vb*t2-G9*t2*t2/2>h)lo=f;else hi=f}return clamp(vy,-12,3)}
 function passTo(p){ // who a pass would go to: the teammate you are moving toward, or facing
   const m=mates(p);if(m.length<2)return m[0];const s=hyp(p.ix,p.iz)>.3,dx=s?p.ix:Math.sin(p.f),dz=s?p.iz:Math.cos(p.f);
   return m.map(q=>{const d=apart(p,q)||1;return[q,((q.x-p.x)*dx+(q.z-p.z)*dz)/d-d*.02]}).sort((a,b)=>b[1]-a[1]||a[0].i-b[0].i)[0][0]}
@@ -1040,7 +1042,7 @@ function doMove(p,k,me){const b=S.b,fx=Math.sin(p.f),fz=Math.cos(p.f),kh=tall(p)
   const v=hyp(p.vx,p.vz),d=hoopD(p)||1,hx=(HX-p.x)/d,hz=(HZ-p.z)/d,w=SAME[k]&&k!=='half'?0:-me;bite(p,k==='spin'?.34:k==='hesi'||k==='half'?.28:k==='stut'?.24:.22,-hz*w+hx*.2,hx*w+hz*.2);if(k==='spin'||k==='stut'||k==='half')ev('step')}
 /* where the ball is during a move: right, forward, up, in the player's own frame; u from 0 to 1 */
 function movePos(b,u){const s=b.ms,e=b.me,q=smo(u),L=(a,c,t)=>a+(c-a)*t;
-  const bounce=(c,X,Z,x1,z1,y1)=>{if(u<c){const t=u/c,g=smo(Math.min(1,t*1.05));return[L(b.a0,X,g),L(b.a1,Z,g),BR+(b.a2-BR)*(1-t*t)]}const t=(u-c)/(1-c);return[L(X,x1,t),L(Z,z1,t),BR+(y1-BR)*(1-(1-t)*(1-t))]};
+  const bounce=(c,X,Z,x1,z1,y1)=>{if(u<c){const t=u/c,g=smo(Math.min(1,t*1.05));return[L(b.a0,X,g),L(b.a1,Z,g),BR+(b.a2-BR)*(1-.45*t-.55*t*t)]}const t=(u-c)/(1-c);return[L(X,x1,t),L(Z,z1,t),BR+(y1-BR)*(1.75*t-.75*t*t)]};   // thrown down, not dropped; still rising a little when the other hand gets to it
   if(b.mv==='cross')return bounce(.46,.02*e,.44,.36*e,.34,.64);
   if(b.mv==='legs')return bounce(.48,.02*e,.02,.33*e,.12,.70);
   if(b.mv==='back')return bounce(.52,.05*e,-.27,.36*e,.10,.74);
@@ -1151,10 +1153,12 @@ function spar(a,b){ // boxing keeps its own spacing
 }
 /* one dribble: hand carries the ball up and over, pushes it down, it bounces and comes back. Speeds match at every hand-off. */
 const DH=.40,DC=.76; // share of the cycle in the hand, height where the hand lets go
+const DWN=.42,DFL=DH+DWN*(1-DH); // DWN: how much of its time in the air is on the way down; DFL: when it hits the floor
 function dribble(ph){
-  const td=(1-DH)/2,D=DC-BR,A=D/td*DH/4; // A keeps the release speed continuous
-  if(ph<DH){const u=ph/DH;return{y:DC+A*4*u*(1-u)*.62+A*.0,held:true,hand:0}}
-  const u=(ph-DH)/(1-DH),k=Math.abs(2*u-1);return{y:BR+D*k*(1.18-.18*k),held:false,hand:DC-.42*u*(1-u)};
+  const D=DC-BR,dn=.80,up=1.50,vd=D*dn/(DWN*(1-DH))*DH,vu=D*(2-up)/((1-DWN)*(1-DH))*DH; // dn, up: how much of the way it would go at its starting speed. Gravity does the rest. vd, vu: leaving the hand, meeting it again
+  if(ph<DH){const u=ph/DH,u2=u*u,u3=u2*u;return{y:DC+vu*(u3-2*u2+u)-vd*(u3-u2),held:true,hand:0}}                     // rides up with the ball, then pushes it
+  const a=(ph-DH)/(1-DH);if(a<DWN){const t=a/DWN;return{y:DC-D*(dn*t+(1-dn)*t*t),held:false,hand:DC-.30*Math.sin(Math.PI*Math.min(1,a*1.25))}}
+  const t=(a-DWN)/(1-DWN);return{y:BR+D*(up*t-(up-1)*t*t),held:false,hand:DC-.30*Math.sin(Math.PI*Math.min(1,a*1.25))};
 }
 /* The ball never jumps. Whenever the place it should be changes suddenly (a pickup, a catch, a new move, a hand switch) it keeps the path and speed it had, and the difference melts away over the next few frames.
    q: where it should have been last step, u: how fast that was moving, f: how far off it still is, h: how fast that changes */
@@ -1186,7 +1190,7 @@ function heldBall(dt){
   }else if(b.mode==='dribble'){
     
     b.sideT=b.side>=0?1:-1;
-    const was=b.ph,sp=hyp(p.vx,p.vz);b.ph=(b.ph+dt*(T.dribble+sp*T.dribbleRun))%1;if(was<.7&&b.ph>=.7)ev('dribble');
+    const was=b.ph,sp=hyp(p.vx,p.vz);b.ph=(b.ph+dt*(T.dribble+sp*T.dribbleRun))%1;if(was<DFL&&b.ph>=DFL)ev('dribble');
     if(was<DH&&b.ph>=DH){b.sf=b.side;b.sn=b.sideT}                          // hands only change on a bounce
     if(b.ph>=DH&&b.sn!==undefined)b.side=lerp(b.sf,b.sn,(b.ph-DH)/(1-DH));else if(b.sn!==undefined)b.side=b.sn;
     const pr=clamp(p.cx*fx+p.cz*fz,0,1),sw=.34+.10*pr,fw=.40+sp*.038-.27*pr,ox=(fx*fw+rx*b.side*sw)*kh,oz=(fz*fw+rz*b.side*sw)*kh,k=1-Math.exp(-15*dt);
@@ -1381,11 +1385,17 @@ void main(){vec3 n=normalize(vN);float mt=vC.r<-.5?floor(-vC.r+.5):0.;if(!gl_Fro
  else if(mt==6.||mt==7.){vec4 t=texture(uSg,vC.gb);a=pow(t.rgb,vec3(2.2));if(mt==7.){vec2 dt2=abs(fract(vC.gb*vec2(1024.,1024.)/3.)-.5);o=vec4(fin(a*1.55+.004),1.);return;}}
  else if(mt==9.){a=vec3(vC.g*vC.g);gls=vC.b;}
  else if(mt==8.){a=pow(vec3(vC.g,vC.b,vC.b*.92),vec3(2.2));gls=.6;}
- if(uM==2){vec3 l=normalize(vL);float s=min(min(abs(l.x),abs(l.y)),abs(abs(l.z)-.62-.25*l.y*l.y));float pb=length(fract(vec2(atan(l.x,l.z)*14.,l.y*20.))-.5);a=mix(vec3(.02),a*(.80+.25*ns(l.xy*20.)),smoothstep(.02,.045,s));n=bump(n,vW,(smoothstep(.5,.1,pb)*.0009-smoothstep(.05,.0,s)*.0022)*clamp(1.6-length(uEye-vW)*.12,0.,1.));}
+ float seam=0.;
+ if(uM==2){ // leather: pebbles all over, packed the same everywhere, eight panels with sunk rubber channels between them, and the maker's name
+  vec3 l=normalize(vL),q3=abs(l);float s=min(min(abs(l.x),abs(l.y)),abs(q3.z-.60-.27*l.y*l.y)*1.1),fw=max(fwidth(s),.004),D=length(uEye-vW);
+  vec2 q=q3.x>q3.y&&q3.x>q3.z?l.yz/q3.x:q3.y>q3.z?l.zx/q3.y:l.xy/q3.z;q=atan(q)*1.27324*17.;float qw=length(fwidth(q));q.y*=1.1547;q.x+=.5*mod(floor(q.y),2.);float near=clamp(1.75-D*.34,0.,1.)*clamp(1.55-qw*2.6,0.,1.),pb=length((fract(q)-.5)*vec2(1.,.87)),dome=smoothstep(.50,.14,pb);
+  seam=1.-smoothstep(.019,.019+max(fw*1.2,.010),s);float wear=fb(l.xy*2.3+l.z*3.1+4.);a=vec3(.60,.150,.026)*(.84+.34*wear);a*=mix(1.,.70+.40*dome,near);a*=mix(.62,1.,smoothstep(.018,.085,s));
+  if(l.x*l.y>.0&&q3.z<.52){float sg=l.x>0.?1.:-1.,an=atan(l.y*sg,l.x*sg)-.7854;vec2 st=vec2(.5+l.z*sg/.92,.5-an/.62);if(st.x>0.&&st.x<1.&&st.y>0.&&st.y<1.){float k=smoothstep(.25,.6,textureLod(uSg,vec2(784.+st.x*224.,524.+st.y*150.)/1024.,clamp(log2(D*1.4),0.,4.)).r);a=mix(a,vec3(.030,.018,.014),k*.86*(1.-seam));}}
+  a=mix(a,vec3(.016,.013,.012),seam);n=bump(n,vW,dome*.00060*near-(1.-smoothstep(.004,.050,s))*.0032*clamp(1.8-D*.16,0.,1.));}
  vec3 v=normalize(uEye-vW);if(mt==0.&&vC.r>1.02){o=vec4(fin(max(vC-1.,0.)*3.2),1.);return;}
  if(uM==0&&mt==0.&&vC.g>vC.r*1.25&&vC.g>vC.b*1.2)a*=.75+.5*ns(vW.xz*3.+vW.y*2.);
  vec2 sp;vec3 L=lit(vW,n,.05,v,uM==2?14.:40.,sp);vec3 amb=mix(vec3(.050,.052,.066),vec3(.075,.110,.190),n.y*.5+.5)*uAm;
- if(uMap==2&&(mt==2.||mt==3.||vW.y>3.))L*=.34;vec3 c=a*(amb+L)+moonrim(n,v)*.35*(mt==1.?0.:1.)+LC*(sp.x*.05+sp.y*.03)*(mt==4.?.15:1.);if(mt==9.){float fr=.35+.65*pow(1.-max(dot(n,v),0.),4.);vec3 r=reflect(-v,n);vec3 env=uMap==2?mix(vec3(.03),vec3(.55,.54,.50),smoothstep(.45,.95,r.y)):sky(r)*(uMap==1?1.:2.2)+vec3(.05,.05,.055)*max(-r.y+.3,0.);c=a*(amb+L)*.75+env*fr*gls*vC.g*1.3+LC*(sp.x*.22+sp.y*.16)*gls;if(uMap==1)c*=.62;}if(gls>.3&&mt==1.)c=mix(c,a*1.25,gls*.7);
+ if(uMap==2&&(mt==2.||mt==3.||vW.y>3.))L*=.34;vec3 c=a*(amb+L)+moonrim(n,v)*.35*(mt==1.?0.:1.)+LC*(sp.x*.05+sp.y*.03)*(mt==4.?.15:1.);if(mt==9.){float fr=.35+.65*pow(1.-max(dot(n,v),0.),4.);vec3 r=reflect(-v,n);vec3 env=uMap==2?mix(vec3(.03),vec3(.55,.54,.50),smoothstep(.45,.95,r.y)):sky(r)*(uMap==1?1.:2.2)+vec3(.05,.05,.055)*max(-r.y+.3,0.);c=a*(amb+L)*.75+env*fr*gls*vC.g*1.3+LC*(sp.x*.22+sp.y*.16)*gls;if(uMap==1)c*=.62;}if(gls>.3&&mt==1.)c=mix(c,a*1.25,gls*.7);if(uM==2){float fr=pow(1.-max(dot(n,v),0.),3.);c+=LC*(sp.x*.055+sp.y*.05)*(1.-.6*seam)+(amb*.9+L*.05)*fr*.30;}
  float f=1.-exp(-length(uEye-vW)*(uMap==1?.0013:.0045));o=vec4(fin(mix(c,HZ,f)),1.);}`;
 const GV=`#version 300 es
 layout(location=0)in vec3 p;uniform mat4 uVP;out vec3 vW;void main(){vW=p;gl_Position=uVP*vec4(p,1.);}`;
@@ -1641,13 +1651,13 @@ precision highp float;in vec3 vW,vN,vC,vL;uniform vec3 uEye;out vec4 o;void main
 /* move to another place: its own lights, shadows and scenery */
 const MSTAT=[],MGEO=[()=>scenery(),()=>park(),()=>arena()];
 function setMap(k){if(k===MAP&&MSTAT[k])return;MAP=k;const P=PLACES[k];LAMPS=P.lamps;mStat=MSTAT[k]||(MSTAT[k]=mesh(MGEO[k]()));if(k===1&&!pFen)fenceGo();LMV=LAMPS.map(l=>mul(persp(P.fov,1,P.near,P.far),look(l.p,V.add(l.p,l.d))));LMF=new Float32Array(64);LMV.forEach((m,i)=>LMF.set(m,i*16))}
-function capsuleMesh(){const o=[],N=18,M=12;const P=(i,j)=>{const a=i/N*2*Math.PI,b=-Math.PI/2+j/M*Math.PI;return[Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)]};
+function capsuleMesh(N=18,M=12){const o=[];const P=(i,j)=>{const a=i/N*2*Math.PI,b=-Math.PI/2+j/M*Math.PI;return[Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a)]};
   const ad=(v,t)=>o.push(...v,...v,t,0,0);const Q=(a,ta,b,tb,c,tc,d,td)=>{ad(a,ta);ad(c,tc);ad(b,tb);ad(a,ta);ad(d,td);ad(c,tc)};
   for(let i=0;i<N;i++){for(let j=0;j<M;j++){const t=j<M/2?0:1;Q(P(i,j),t,P(i+1,j),t,P(i+1,j+1),t,P(i,j+1),t)}Q(P(i,M/2),0,P(i+1,M/2),0,P(i+1,M/2),1,P(i,M/2),1)}return o}
 
-let rimV=[],mGls=null,pGls=null;const RF={v:0,v_:0};let pSkin,pSkD,noiseTx,numTx,pObj,pDep,pGnd,pSky,mStat,mCap,mGnd,mNet,shTex,shFbo,emptyVao,LMV,LMF,starP,mStar;const SH=2048;
+let rimV=[],mGls=null,pGls=null;const RF={v:0,v_:0};let pSkin,pSkD,noiseTx,numTx,pObj,pDep,pGnd,pSky,mStat,mCap,mBall,mGnd,mNet,shTex,shFbo,emptyVao,LMV,LMF,starP,mStar;const SH=2048;
 function initGL(){
-  pObj=prog(OBJV,OBJF);pDep=prog(OBJV,DF);pGnd=prog(GV,GF);pSky=prog(SV,SF);mStat=MSTAT[0]=mesh(scenery());mCap=mesh(capsuleMesh());
+  pObj=prog(OBJV,OBJF);pDep=prog(OBJV,DF);pGnd=prog(GV,GF);pSky=prog(SV,SF);mStat=MSTAT[0]=mesh(scenery());mCap=mesh(capsuleMesh());mBall=mesh(capsuleMesh(44,26));
   // value noise and its fractal sum, tiling, with mipmaps
   {const N=512,L=64,rn=new Float32Array(L*L).map(()=>Math.random()),v=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);const R=(i,j)=>rn[(i&63)+(j&63)*L];return lerp(lerp(R(i,j),R(i+1,j),a),lerp(R(i,j+1),R(i+1,j+1),a),b)},d=new Uint8Array(N*N*4);
     for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/N*L,w=y/N*L,k=(x+y*N)*4;d[k]=v(u,w)*255;d[k+1]=(v(u,w)*.5+v(u*2+7,w*2+7)*.27+v(u*4+3,w*4+3)*.15+v(u*8,w*8)*.08)*255;d[k+3]=255}
@@ -2456,7 +2466,7 @@ function drawObjs(P){
   const u=P.u;gl.uniform1i(u.uM,0);gl.bindVertexArray(mStat.a);gl.drawArrays(gl.TRIANGLES,0,mStat.n);gl.bindVertexArray(mNet.a);gl.drawArrays(gl.TRIANGLES,0,mNet.n);
   gl.bindVertexArray(mCap.a);
   for(const c of caps){let R=c.R;if(!R){const y=V.nrm(V.sub(c.b,c.a));let x=c.x?V.nrm(V.add(c.x,y,-V.dot(c.x,y))):V.nrm(V.cross(Math.abs(y[1])>.95?[1,0,0]:[0,1,0],y));const z=V.cross(x,y);R=[...x,...y,...z]}
-    gl.uniform1i(u.uM,c.ball?2:1);gl.uniform4f(u.uA,c.a[0],c.a[1],c.a[2],c.ra);gl.uniform4f(u.uB,c.b[0],c.b[1],c.b[2],c.rb);gl.uniformMatrix3fv(u.uR,false,R);gl.uniform3fv(u.uS,c.s);if(u.uC)gl.uniform3fv(u.uC,c.col);gl.drawArrays(gl.TRIANGLES,0,mCap.n)}
+    gl.uniform1i(u.uM,c.ball?2:1);gl.uniform4f(u.uA,c.a[0],c.a[1],c.a[2],c.ra);gl.uniform4f(u.uB,c.b[0],c.b[1],c.b[2],c.rb);gl.uniformMatrix3fv(u.uR,false,R);gl.uniform3fv(u.uS,c.s);if(u.uC)gl.uniform3fv(u.uC,c.col);if(c.ball)gl.bindVertexArray(mBall.a);gl.drawArrays(gl.TRIANGLES,0,(c.ball?mBall:mCap).n);if(c.ball)gl.bindVertexArray(mCap.a)}
 }
 function render(al,dt){
   setMap(mapOf());resize();if(dt>0)easeOff(dt);const b=S.b,bo=(q=>[BO[0]+q[0],BO[1]+q[1],BO[2]+q[2]])(ballBase()),ball=[lerp(b.px,b.x,al)+bo[0],Math.max(BR,lerp(b.py,b.y,al)+bo[1]),lerp(b.pz,b.z,al)+bo[2]];
@@ -2581,7 +2591,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='47',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='48',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch,call,sq,sqs,cb,cbT,rec,cbk,kbT'.split(','),

@@ -5,6 +5,8 @@ all released as CC0 1.0 (public domain): http://www.makehumancommunity.org and h
 
 Textures and hair were taken from the CC0 asset set in https://github.com/abdulrehman043/humanforge (`assets/human`, see its `LICENSE.ASSETS.md`).
 One hairstyle, "culturalibre_hair_02", is by culturalibre (CC0): http://www.makehumancommunity.org/node/2892
+Another, "rehmanpolanski_hair_bun_brown", is by RehmanPolanski (CC0): http://www.makehumancommunity.org/node/2477
+The dreadlocks, twists, afros, durags and headbands were made for this game.
 
 PeerJS 1.5.5 is included under the MIT License: https://peerjs.com
 
