@@ -2544,7 +2544,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='46',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='47',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch,call,sq,sqs,cb,cbT,rec,cbk,kbT'.split(','),
@@ -2830,7 +2830,7 @@ const n=ac.currentTime+.12,out=ac.createGain();out.gain.value=.10*k;out.connect(
 const oname=()=>N.on?N.name:'CPU',TEAM=['Tide','Reef'],CPUN=['Ace','Moe','Dash','Rex','Flip','Zeke'],
   pname=i=>N.on&&N.ps[i]?clean(N.ps[i][1]):CPUN[i],txt=v=>v&&v.you!==undefined?((v.tm?tm(ME):ME)===v.i?v.you:v.them.replace(/@/g,()=>!teams()?oname():v.tm?TEAM[v.i]:pname(v.i))):v;
 function say(a,b,t=1.5){const m=$('msg');m.textContent=txt(a);const c=txt(b);if(c){const s=document.createElement('small');s.textContent=c;m.append(s)}m.style.opacity=1;msgT=t}
-function drain(){const q=N.on?N.ev:S.ev;for(const[k,v]of q){if(started){if(snd[k])snd[k](v);if(k==='rim')RF.hit=(RF.hit||0)+(S.dunked||v===undefined?0:Math.min(5,v)*.16);if(k==='make'&&!S.demo){const c=cheer(v[0],v[1]);if(c)snd.woo(c)}
+function drain(){const q=N.on?N.ev:S.ev;for(const[k,v]of q){if(started){if(snd[k])snd[k](v);if(k==='rim')RF.hit=(RF.hit||0)+(S.dunked||v===undefined?0:Math.min(5,v)*.16);if(k==='make'&&!S.demo&&!S.hz){const c=cheer(v[0],v[1]);if(c)snd.woo(c)}
     if(k==='msg'&&(v[2]===undefined||v[2]===ME))say(v[0],v[1],v[1]&&txt(v[1]).length>28?2.2:1.5);
     if(k==='pow'){for(let i=0;i<16;i++){const a=vrnd(6.283),e=vrnd(-1,1);sparks.push({x:v[0],y:v[1],z:v[2],vx:Math.cos(a)*vrnd(.8,2.6),vy:e*1.8+1,vz:Math.sin(a)*vrnd(.8,2.6),t:0,l:vrnd(.18,.42),s:vrnd(.05,.12),w:25,o:0})}}
     if(k==='clear')say('Cleared','',.8);
