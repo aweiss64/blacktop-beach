@@ -750,6 +750,7 @@ function keysToMove(p){
   const l=hyp(x,z)||1;p.ix=x/l;p.iz=z/l;p.sp=!!(k&64)}
 function act(i,c){
   const p=S.p[i],u=c.toUpperCase();
+  if(u==='Z'){p.human=c==='z';p.keys=0;p.ix=p.iz=0;p.sp=false;return}   // Z: he's away from the game, z: he's back
   if(c==='r'||c==='f'||c==='t')return letGoKey(i,c);
   if(HOLD[u]){if(c===u)p.keys|=HOLD[u];else p.keys&=~HOLD[u]}
   if(S.phase==='fight'){const f=S.fight;
@@ -2514,7 +2515,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='44',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='45',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch,call,sq,sqs,cb,cbT,rec,cbk,kbT'.split(','),
@@ -2543,7 +2544,7 @@ function seatPos(a){for(const t of[0,1]){const I=S.p.map(p=>p.i).filter(i=>tm(i)
 function netStart(c,me){
   resetAll(seedOf(c.id),c.k);S.level=c.lv;S.online=true;S.auto=S.demo=false;S.p.forEach((p,i)=>p.human=!!c.ps[i]);seatPos(c.ps.map(q=>q?okPos(q[2]):-1));newGame();ME=me;const o=c.k===1?c.ps[1-me]:0;
   Object.assign(N,{on:true,id:c.id,ps:c.ps,opp:o?o[0]:'',name:o?o[1]:'',t:0,acc:0,seq:0,out:[],inp:c.ps.map(()=>new Map),r:c.ps.map(()=>({seq:0,conf:0,adv:0,radv:0,last:null,gone:0,quiet:0,drop:Infinity})),
-    conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,maxBack:0,kicked:false})}
+    conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,maxBack:0,kicked:false,bot:false,off:0,stT:0});bgClock()}
 function netStop(){N.on=false;S.online=false;ME=0;HR.quit.add(N.id);N.room&&N.room.presence({n:null,tc:null}).catch(()=>{})}
 const seated=i=>!!N.ps[i]&&N.r[i].drop===Infinity,netLead=()=>N.ps.findIndex((_,i)=>seated(i)&&(i===ME||N.r[i].gone<5)); // the lead seat settles any disagreement
 /* one of your own presses */
@@ -2565,7 +2566,7 @@ function rewind(to){
   S.p.forEach((p,i)=>{const r=RG[i],o=r.vo||(r.vo=[0,0,0]),w=r.vw||(r.vw=[0,0,0]),n=[p.x,p.y,p.z],nv=[p.vx,p.vy,p.vz];if(hyp(was[i][0]-n[0],was[i][1]-n[1],was[i][2]-n[2])<2.5)for(let k=0;k<3;k++){o[k]+=was[i][k]-n[k];w[k]=clamp(w[k]+was[i][k+3]-nv[k],-7,7)}r.of=clamp((r.of||0)+angd(p.f,was[i][6]),-1.6,1.6)});
   const nb=ballBase(),n=[S.b.x+nb[0],S.b.y+nb[1],S.b.z+nb[2],S.b.vx+nb[3],S.b.vy+nb[4],S.b.vz+nb[5]];if(hyp(wq[0]-n[0],wq[1]-n[1],wq[2]-n[2])<3)for(let k=0;k<3;k++){BO[k]=wq[k]-n[k];BV[k]=clamp(wq[k+3]-n[k+3],-9,9)}BH=S.b.state==='held'?S.b.holder:-1;
 }
-const isN=v=>typeof v==='number'&&isFinite(v),CODES=/^[WASDQEHRFTwasdqehrftJ1-5]$/;
+const isN=v=>typeof v==='number'&&isFinite(v),CODES=/^[WASDQEHRFTGZwasdqehrftzJ1-5]$/;
 function netRead(dt){
   const by=new Map(N.room.peers().map(p=>[p.peer,p])),two=N.ps.length===2;let first=Infinity,snap=null;const lead=netLead();
   N.ps.forEach((ps,i)=>{if(i===ME||!seated(i))return;const w=N.r[i],pr=by.get(ps[0]),n=pr&&pr.presence&&pr.presence.n;
@@ -2578,7 +2579,7 @@ function netRead(dt){
     if(!two&&Array.isArray(n.d))for(const d of n.d)if(Array.isArray(d)&&Number.isInteger(d[0])&&N.r[d[0]]&&isN(d[1])&&N.r[d[0]].drop===Infinity){if(d[0]===ME)N.kicked=true;else{N.r[d[0]].drop=d[1];first=Math.min(first,d[1])}}
     if(i===lead&&Array.isArray(n.k)&&n.k[0]!==N.kT)snap=n.k});
   if(two){const w=N.r[1-ME];N.gone=w.gone;N.quiet=w.quiet}
-  else if(lead===ME)N.ps.forEach((_,i)=>{const w=N.r[i];if(i!==ME&&seated(i)&&(w.gone>6||w.quiet>15)){w.drop=Math.max(w.conf+1,N.t+LAG)}}); // gone too long: the CPU plays on for them
+  else if(lead===ME)N.ps.forEach((_,i)=>{const w=N.r[i];if(i!==ME&&seated(i)&&(w.gone>4||w.quiet>8)){w.drop=Math.max(w.conf+1,N.t+LAG)}}); // gone too long: the CPU plays on for them
   const L=N.r.filter((_,i)=>i!==ME&&seated(i));N.conf=L.length?Math.min(...L.map(w=>w.conf)):N.t+600;
   const ak=L.length?Math.min(...L.map(w=>w.ack||0)):Infinity;N.out=N.out.filter(q=>q[0]>ak);
   if(first<N.t)rewind(first);
@@ -2588,12 +2589,23 @@ function netRead(dt){
 function netSend(now){
   const two=N.ps.length===2;if(now-N.sent<(two?32:42))return;N.sent=now;
   if(netLead()===ME){const k=Math.floor(Math.min(N.conf,N.t-1)/120)*120;if(k>N.kT&&N.snaps.has(k)){N.kT=k;N.kAt=now;N.k=[k,pack(N.snaps.get(k))]}if(now-N.kAt>(two?450:200))N.k=null}else N.k=null;
-  const n={g:N.id,t:N.t,a:N.r.map(w=>w.seq),v:N.r.map(w=>Math.round(w.adv)),e:N.out.slice(0,60)};if(N.k)n.k=N.k;
+  const n={g:N.id,t:N.out.length>60?Math.min(N.t,N.out[60][1]-LAG):N.t,a:N.r.map(w=>w.seq),v:N.r.map(w=>Math.round(w.adv)),e:N.out.slice(0,60)};if(N.k)n.k=N.k;
   const d=N.r.map((w,i)=>[i,w.drop]).filter(q=>q[1]<Infinity);if(d.length)n.d=d;
   N.room.presence({n}).catch(()=>{})}
+/* what the game thinks you're holding must be what you are holding. If the two disagree for a moment, whatever the reason, put it right */
+let heldNow=()=>0;
+function keyCheck(dt){const p=S.p[ME];if(!p||!p.human||N.bot){N.off=0;return}let k=p.keys&127;const w=heldNow();for(let t=N.t;t<=N.t+LAG;t++)for(const c of N.inp[ME].get(t)||[]){const u=c.toUpperCase();if(HOLD[u])k=c===u?k|HOLD[u]:k&~HOLD[u]}
+  if(k===w){N.off=0;return}if((N.off+=dt)<.2)return;N.off=0;for(const u in HOLD)if((k^w)&HOLD[u])netPress(w&HOLD[u]?u:u.toLowerCase())}
+/* A browser stops drawing a page you can't see, and the game used to stop with it: your man kept running on everyone else's screen. A worker's clock never stops, so when the drawing does, it carries the game on.
+   After a couple of seconds the CPU plays for you until you're back */
+let bgW=null,bgAt=0,drawnAt=performance.now();
+function bgClock(){if(bgW)return;const go=()=>{const now=performance.now(),idle=now-drawnAt;if(idle<220||!(N.on||HR.on)){bgAt=now;return}const dt=Math.min((now-bgAt)/1000,.1);bgAt=now;
+    if(N.on){if(idle>2500&&!N.bot&&!S.over){N.bot=true;netPress('Z')}netFrame(dt,now);if(N.ev.length>40)N.ev.splice(0,N.ev.length-10)}else if(!window.__hold||document.hidden)hzFrame(dt,now)};
+  try{bgW=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'])));bgW.onmessage=go;bgW.onerror=()=>{bgW=setInterval(go,33)}}catch{bgW=setInterval(go,33)}}
 function netFrame(dt,now){
+  keyCheck(dt);
   netRead(dt);const L=N.r.filter((_,i)=>i!==ME&&seated(i)),skew=L.length?L.reduce((a,w)=>a+(w.adv-w.radv)/2,0)/L.length:0;N.acc+=dt*clamp(1-skew*.012,.88,1.12);if(L.length&&N.conf-N.t>40)N.acc+=Math.min(.12,(N.conf-N.t)*DT*.25); // back from another tab: catch up
-  let c=0;N.stall=false;while(N.acc>=DT&&c++<24){if(N.t-N.conf>HOLDT){N.stall=true;N.acc=0;break}tick();N.acc-=DT}if(N.acc>DT*4)N.acc=0;
+  let c=0;N.stall=false;while(N.acc>=DT&&c++<24){if(N.t-N.conf>HOLDT){N.stall=true;N.acc=0;break}tick();N.acc-=DT}if(N.acc>DT*4)N.acc=0;N.stT=N.stall?N.stT+dt:0;
   netSend(now);
 }
 </script>
@@ -2872,7 +2884,7 @@ function hud(dt){
 
 /* input */
 const CODE={KeyW:'W',KeyA:'A',KeyS:'S',KeyD:'D',KeyQ:'Q',KeyE:'E',ShiftLeft:'H',ShiftRight:'H',KeyR:'R',KeyF:'F',KeyT:'T',KeyG:'G',Space:'J'};
-const LIFT=c=>HOLD[c]||/[RFT]/.test(c),down=new Set(),typing=e=>/INPUT|TEXTAREA/.test(e.target&&e.target.tagName||'');
+const LIFT=c=>HOLD[c]||/[RFT]/.test(c),down=new Set(),typing=e=>/INPUT|TEXTAREA/.test(e.target&&e.target.tagName||'');heldNow=()=>{let w=0;for(const c of down)w|=HOLD[CODE[c]]||0;return w};
 const press=c=>N.on?netPress(c):HR.on?hzAct(c):act(ME,c);
 function letGo(){for(const c of down){const k=CODE[c];if(k&&LIFT(k)&&started)press(k.toLowerCase())}down.clear()}
 addEventListener('keydown',e=>{
@@ -2883,8 +2895,9 @@ addEventListener('keydown',e=>{
   if(menuUp||S.over||!c)return;down.add(e.code);press(c);
 });
 addEventListener('keyup',e=>{const c=CODE[e.code];if(!down.delete(e.code)||!c||!LIFT(c)||!started)return;if(c==='H'&&(down.has('ShiftLeft')||down.has('ShiftRight')))return;press(c.toLowerCase())});
-const away=()=>{letGo();if(started&&!N.on&&!HR.on&&!paused&&!S.over)pause(true)};
-addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
+const away=()=>{const n=down.size;letGo();if(n&&N.on)netSend(performance.now());if(started&&!N.on&&!HR.on&&!paused&&!S.over)pause(true)};
+addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});addEventListener('pagehide',()=>letGo());
+addEventListener('contextmenu',e=>{if(started&&$('menu').hidden)e.preventDefault();letGo()});   // the right-click menu eats the moment you let go of a key
 function mute(){muted=!muted;label();try{localStorage.setItem('bb-mute',muted?'1':'0')}catch{}}
 function label(){$('bm').textContent=muted?'Sound off':'Sound on';document.querySelectorAll('#lv button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===S.level));$('pt').textContent=POS[pos].d;document.querySelectorAll('#ps button').forEach(b=>{const q=POS[+b.dataset.p];b.title=q.n+': '+q.d;b.setAttribute('aria-label',q.n)});for(const[i,k,v]of[['ps','p',pos],['sz','k',size],['md','m',gm]])document.querySelectorAll('#'+i+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===String(v)))}
 $('ver').textContent='Version '+VER;
@@ -2994,16 +3007,16 @@ function lost(why){const n=N.name;toFront();enterLobby();status=why||n+' left th
 /* main loop: fixed steps, drawn in between for smooth motion on any refresh rate */
 let prev=performance.now(),acc=0,slow=0,avg=1/60,debt=0;
 function frame(now){
-  requestAnimationFrame(frame);let dt=Math.min((now-prev)/1000,.1);prev=now;if(dt<0)dt=0;
+  requestAnimationFrame(frame);if(!window.__hold)drawnAt=performance.now();let dt=Math.min((now-prev)/1000,.1);prev=now;if(dt<0)dt=0;
   avg+=(clamp(dt,.004,.05)-avg)*.06;if(Math.abs(dt-avg)<avg*.45){debt+=dt-avg;const pay=clamp(debt,-avg*.08,avg*.08);debt-=pay;dt=avg+pay}else debt=0;
   if(dt>.021)slow+=dt;else slow=Math.max(0,slow-dt*.5);if(slow>1.5&&(quality>0||scale>.5)){if(quality>0)quality--;else scale-=.15;slow=0} // drop resolution before dropping frames
   if(HR.on){if(!window.__hold)hzFrame(dt,now)}
-  else if(N.on&&!window.__hold){netFrame(dt,now);if(N.kicked){toFront();enterLobby();status='You were away too long, so the CPU took your spot.';drawLobby()}else if(teams()){}else if(N.on&&S.over&&N.gone>1){const w=S.winner===ME;enterLobby();status=(w?'You won':'You lost')+' that one. Run it back?';drawLobby()}else if(N.on&&(N.gone>5||N.quiet>20))lost()}
+  else if(N.on&&!window.__hold){if(N.bot){N.bot=false;netPress('z')}netFrame(dt,now);if(N.kicked){toFront();enterLobby();status='You were away too long, so the CPU took your spot.';drawLobby()}else if(teams()){}else if(N.on&&S.over&&N.gone>1){const w=S.winner===ME;enterLobby();status=(w?'You won':'You lost')+' that one. Run it back?';drawLobby()}else if(N.on&&(N.gone>5||N.quiet>20))lost()}
   else if(!paused&&!window.__hold){acc+=dt;let n=0;while(acc>=DT&&n++<14){if(started)keysToMove(S.p[0]);step(DT);acc-=DT}if(acc>DT)acc=0;
     if(!started&&S.over)newGame()}
   if(started&&S.over&&(!N.on||N.conf>N.t-1||N.conf-S.pt/DT>-600)){overAt+=dt;if(overAt>2.4&&$('menu').hidden&&HR.on){const w=S.winner===ME;menu(w?'You win!':hname(S.winner)+' wins',w?'Last one standing. Everyone else spelled HORSE or left.':'Everyone else spelled HORSE or left.','Back to the lobby','game')}
     else if(overAt>2.4&&$('menu').hidden){const w=S.winner===tm(ME),t=teams();menu(w?(t?'Your team wins!':'You win!'):(t?TEAM[S.winner]:oname())+' wins',S.score[S.winner]>=T.target?`Final score ${S.score[tm(ME)]} to ${S.score[1-tm(ME)]}.`:(w?(t?TEAM[1-S.winner]:oname()):'You')+' lost the rematch, so that’s the game.',N.on?(t?'Back to the lobby':'Rematch'):'Play again',N.on?'game':'front')}}else overAt=0;
-  drain();if(HR.on)hhud(dt);else hud(paused?0:dt);if(gl)render(paused||window.__hold?1:clamp((HR.on?HR.acc:N.on?N.acc:acc)/DT,0,1),paused||window.__hold?0:dt);
+  drain();if(HR.on)hhud(dt);else hud(paused?0:dt);const still=paused||window.__hold||N.on&&N.stT>.12;if(gl)render(still?1:clamp((HR.on?HR.acc:N.on?N.acc:acc)/DT,0,1),still?0:dt);
 }
 if(gl)initGL();
 S.auto=S.demo=true;S.p[0].pos=pos;newGame();S.p[0].x=-1.5;S.p[1].x=.5;requestAnimationFrame(frame);
