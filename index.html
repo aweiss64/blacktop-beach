@@ -25,6 +25,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #you{--c:var(--sun)}#cpu{--c:var(--red)}
 #mid{border-inline:2px solid #fbf7ec55;display:grid;align-content:center}
 #board #clock{font-size:32px}#board #clock.low{color:#ff4a55}
+#combo{position:fixed;top:60px;left:50%;transform:translateX(-50%);display:flex;gap:6px}#combo[hidden]{display:none}#combo span{background:#24262be0;color:#f2f0ea;font-weight:700;font-size:21px;padding:4px 13px;border-radius:5px;white-space:nowrap}#combo span.on{background:#27d765;color:#08210f}
 #note{position:fixed;top:112px;left:50%;transform:translateX(-50%);background:var(--sun);color:#1d1a10;font-weight:600;font-size:20px;padding:3px 14px;border-radius:4px;white-space:nowrap}
 #msg{position:fixed;bottom:86px;left:0;right:0;text-align:center;font-weight:800;font-size:clamp(34px,5vw,54px);line-height:1;text-shadow:0 2px 0 #000b,0 0 9px #000c,0 0 26px #000a;opacity:0;transition:opacity .18s;pointer-events:none}
 #msg small{display:block;font-size:22px;font-weight:600;margin-top:8px}
@@ -108,6 +109,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
 </div>
 <div id="tags" aria-hidden="true"></div><div id="hb" hidden></div>
 <div id="note" hidden></div>
+<div id="combo" hidden></div>
 <div id="msg" role="status"></div>
 <div id="meter" hidden><div id="mb"><i id="mg"></i><i id="mf"></i><i id="mk"></i></div><span id="mt" role="status"></span></div>
 <div id="fb" hidden><span id="f0"></span><span id="fc"></span><span id="f1"></span></div>
@@ -168,7 +170,7 @@ kbd{font:800 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;display:inline-
     <dt>Boxing out</dt><dd>When a shot goes up, stand between your man and the hoop. You seal him off on your own, and he can’t reach over you.</dd>
     <dt>Positions</dt><dd>Point guards are quick and shoot threes. Shooting guards dunk: <kbd>Shift</kbd> + <kbd>R</kbd> works from twice as far. Small forwards do a bit of everything. Power forwards are big and can shoot. Centers own the rim. In HORSE everyone shoots the same.</dd>
     <dt>2v2 and 3v3</dt><dd>Same rules, as teams. <kbd>Space</kbd> with the ball passes to the teammate you’re moving toward; his name is green when the lane is open, yellow when somebody’s near it, red when it’s closed. On defense, get between them and press <kbd>R</kbd> as the ball comes by to pick it off. CPU players fill empty spots. With only CPU teammates, <kbd>G</kbd> makes whoever has the ball pass it to you. Three fouls on one player starts a team brawl: 8 hits drops you, last team standing wins.</dd>
-    <dt>HORSE</dt><dd>2 to 8 players. Make a shot and everyone has to match it: dribble to the glowing ring and take the same shot; each miss is a letter. If anyone missed, you set another. Spell HORSE and you’re a ghost. Last one left wins.</dd>
+    <dt>HORSE</dt><dd>2 to 8 players. Make a shot and everyone has to match all of it: the last three dribble moves before it (<kbd>A</kbd> and <kbd>D</kbd>, shown as arrows), which way you were moving when you went up, the spot and the kind of shot. Dribble to the glowing ring, do the moves, and shoot within about two seconds of the last one. Each miss is a letter. If anyone missed, you set another. Spell HORSE and you’re a ghost. Last one left wins.</dd>
     <dt><kbd>P</kbd> <kbd>M</kbd></dt><dd>Pause, mute.</dd>
   </dl>
 </div></div>
@@ -1045,7 +1047,7 @@ function handle(p,dt){
   else b.it=0;
   if(sl){p.ls=sl;p.lst=S.time}
   if(want){if(!(b.ph<DH*.85||b.ph>.9)||b.blend>.15){b.ph=Math.min(.999,b.ph+dt*1.9);p.lf=Math.max(p.lf,want==='hesi'?.6:0);return}  // the ball has to be in his hand first
-    doMove(p,want,to||hand)}
+    if(S.hz)want=hzWant(want,to||hand);doMove(p,want,to||hand);if(S.hz)hzMoved(want,to||hand)}
   p.lf=fo}
 /* ---------- screens ----------
    Run into the man guarding the ball and you plant yourself: a screen. Nothing happens to him unless he actually touches it. Then he is stuck,
@@ -1371,6 +1373,7 @@ void main(){float wetm=0.,rip=0.;vec2 q=vW.xz;
    float sm=max(1.-smoothstep(.0,.05+aa*9.,.5-abs(fract(px)-.5)),1.-smoothstep(0.,.0035+aa*.5,(.5-abs(fract(pz)-.5))*L0));wd*=1.-.38*sm*clamp(1.6-aa*36.,0.,1.);
    float in2=step(abs(q.x),uCt.x)*step(0.,q.y),fl=step(abs(q.x),uCt.x+1.45)*step(-1.75,q.y);vec3 k=wd;vec3 grain=vec3(.80+.35*(g*.6+h*.4));k=mix(k,vec3(.020,.050,.150)*grain,fl*(1.-in2));k=mix(k,vec3(.020,.050,.150)*grain,Z.z);k=mix(k,vec3(.40,.050,.045)*grain,Z.w*(1.-Z.z));
    k=mix(k,wd*vec3(.80,.72,.66),Z.y*(1.-Z.z)*(1.-Z.w));k=mix(k,vec3(.86,.86,.84),court(q,aa,.052));vec3 fr=vec3(.030,.031,.036)*(.8+.4*ns(q*9.));c=mix(fr,k,fl);refl=mix(.16,1.,fl);shin=.055*fl+.012;rip=(ns(vec2(q.x*7.,q.y*1.2))-.5)*.35;}
+  if(uSp.z>1.5){float an=uSp.z-2.;vec2 dr=vec2(cos(an),sin(an)),e=q-uSp.xy;float al=dot(e,dr),sl=abs(dot(e,vec2(-dr.y,dr.x)));float u=-al-.80-sl*.8;float k=step(0.,u)*step(u,1.5)*step(sl,.26);float f=fract(u/.5+uT*1.6);c=mix(c,vec3(1.,.80,.25),k*smoothstep(.0,.08,f)*(1.-smoothstep(.36,.44,f))*(1.-u/2.2));}   // arrows on the floor: which way to be going
   if(uSp.z>.5){float sd=length(q-uSp.xy);c=mix(c,vec3(1.,.55,.04),max(ln(sd-.52,.10,aa),.30*smoothstep(.52,.48,sd)));}
   vec2 sp;vec3 gw=vec3(q.x,0.,q.y),gv=normalize(uEye-gw),L=lit(gw,vec3(0,1,0),0.,gv,uMap==2?60.:18.,sp);float oc=1.;for(int i=0;i<uPn;i++){float d=length(q-uP[i].xy),w=uP[i].w;oc*=1.-(uMap==1?.40:.48)*exp(-d*d/(w*w))*uP[i].z;}
   if(uMap==2){L=L*1.0;float far=smoothstep(uCt.x+2.,uCt.x+5.5,abs(q.x));L*=1.-.6*far;}
@@ -2390,7 +2393,7 @@ function render(al,dt){
   const mir2=!!post&&quality>1&&MAP!==1&&!S.p.some(p=>p.gh);
   if(mir2){vpNow=mul(VP,new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]));gl.bindFramebuffer(gl.FRAMEBUFFER,post.rf);gl.viewport(0,0,post.aw,post.ah);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.frontFace(gl.CW);set(pObj);drawObjs(pObj);set(pSkin);gl.uniform1f(pSkin.u.uT,S.time%1000);drawBodies(pSkin);gl.frontFace(gl.CCW);vpNow=VP} // the court's mirror image
   gl.bindFramebuffer(gl.FRAMEBUFFER,post?post.ms_:null);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  set(pObj);drawObjs(pObj);set(pSkin);gl.uniform1f(pSkin.u.uT,S.time%1000);drawBodies(pSkin,false,!!post&&post.ms>1);if(FANS){set(FANS.P);drawFans(VP,0,!!post&&post.ms>1)}set(pGnd);if(post){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,post.rt);gl.activeTexture(gl.TEXTURE0)}if(pGnd.u.uRf)gl.uniform1i(pGnd.u.uRf,3);if(pGnd.u.uRs)gl.uniform3f(pGnd.u.uRs,1/cv.width,1/cv.height,mir2?1:0);gl.uniform4fv(pGnd.u['uP[0]'],[ball[0],ball[2],Math.max(0,1-(ball[1]-BR)*1.1),.13,...S.p.flatMap(p=>[lerp(p.px,p.x,al),lerp(p.pz,p.z,al),p.gh||p.off?0:Math.max(0,1-p.y*1.2),.34])]);gl.uniform1i(pGnd.u.uPn,S.p.length+1);gl.uniform4f(pGnd.u.uCt,CW,CL,ARC,CORNER);{const q=S.hz&&S.hz.over<0&&S.hz.spot;gl.uniform3f(pGnd.u.uSp,q?q.x:0,q?q.z:0,q?1:0)}gl.bindVertexArray(mGnd.a);gl.drawArrays(gl.TRIANGLES,0,mGnd.n);
+  set(pObj);drawObjs(pObj);set(pSkin);gl.uniform1f(pSkin.u.uT,S.time%1000);drawBodies(pSkin,false,!!post&&post.ms>1);if(FANS){set(FANS.P);drawFans(VP,0,!!post&&post.ms>1)}set(pGnd);if(post){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,post.rt);gl.activeTexture(gl.TEXTURE0)}if(pGnd.u.uRf)gl.uniform1i(pGnd.u.uRf,3);if(pGnd.u.uRs)gl.uniform3f(pGnd.u.uRs,1/cv.width,1/cv.height,mir2?1:0);gl.uniform4fv(pGnd.u['uP[0]'],[ball[0],ball[2],Math.max(0,1-(ball[1]-BR)*1.1),.13,...S.p.flatMap(p=>[lerp(p.px,p.x,al),lerp(p.pz,p.z,al),p.gh||p.off?0:Math.max(0,1-p.y*1.2),.34])]);gl.uniform1i(pGnd.u.uPn,S.p.length+1);gl.uniform4f(pGnd.u.uCt,CW,CL,ARC,CORNER);{const q=S.hz&&S.hz.over<0&&S.hz.spot;{const d=q&&q.r?runDir(q):null;gl.uniform3f(pGnd.u.uSp,q?q.x:0,q?q.z:0,q?d?2+(Math.atan2(d[1],d[0])+6.2832)%6.2832:1:0)}}gl.bindVertexArray(mGnd.a);gl.drawArrays(gl.TRIANGLES,0,mGnd.n);
   set(pSky);const t=Math.tan(fov/2);gl.uniform3f(pSky.u.uX,VM[0]*t*asp,VM[4]*t*asp,VM[8]*t*asp);gl.uniform3f(pSky.u.uY,VM[1]*t,VM[5]*t,VM[9]*t);gl.uniform3f(pSky.u.uZ,-VM[2],-VM[6],-VM[10]);
   gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(emptyVao);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
   if(S.p.some(p=>p.gh&&!p.off)){ // ghosts: fill the depth first so you don't see their insides, then blend
@@ -2496,7 +2499,7 @@ function openRoom(code){
    tick and replays it, so your own player never waits for the network. Once a second player 0
    sends a compact copy of the game that player 1 checks against, in case they ever drift.
    ============================================================ */
-const VER='41',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
+const VER='42',LAG=4,HOLDT=96; // input delay in ticks (33 ms), and how far ahead of your friend you may run
 /* N.ps: a seat for each player, [peer,name], or 0 for the CPU. N.r: what we know of each seat's keys: seq (last one heard), conf (heard everything up to here), drop (the CPU took over here) */
 const N={on:false,room:null,id:'',ps:[],r:[],opp:'',name:'',t:0,acc:0,seq:0,out:[],inp:[],conf:0,snaps:new Map,seen:new Set,ev:[],sent:0,kAt:0,kT:0,k:null,gone:0,quiet:0,fix:0,back:0,stall:false,kicked:false};
 const PKEY='x,y,z,vx,vy,vz,f,fv,ix,iz,ax,az,cool,slow,lastSwipe,swipeNear,grabCd,follow,contest,land,jumpT,jumped,hang,fly,st,sp,run,wait,claim,claimCd,ready,swat,swatSide,keys,cap,stun,inv,combo,lastPun,pq,hurtT,hurtK,reachT,human,jx,jz,pos,cx,cz,box,stag,hitT,hitX,hitZ,set,scrCd,held,rub,spT,ls,lst,lf,jt,jx,jz,pv,pvx,pvz,kd,bst,sf0,dst,gt,jv,rch,call,sq,sqs,cb,cbT,rec,cbk,kbT'.split(','),
@@ -2587,8 +2590,20 @@ function netFrame(dt,now){
    the ball, then publishes the next state of the game (HR.H) with a higher rev; everyone takes the
    highest rev they see. If the shooter vanishes, the first player still here moves the game along.
    ============================================================ */
-const WORD='HORSE',HZMAX=8,SETTIME=30,MATCHTIME=25,GONE=8,RING=.6;
+const WORD='HORSE',HZMAX=8,SETTIME=30,MATCHTIME=25,GONE=8,RING=.6,RINGRUN=.95,CHAIN=2.3,RUNV=1.75;
 const HR={on:false,H:null,acc:0,turnT:0,att:null,pub:false,sent:0,gone:[],pk:[],quit:new Set,tell:()=>{}};
+/* A shot is more than a spot. The dribble moves that led into it count, up to the last three (m: [move, side], side 1 is right), and so does which way he was going when he went up (r: 1 left, 2 right, 3 at the hoop, 4 away).
+   Moves belong together when they come within CHAIN seconds of each other, and of the shot */
+const RUNS=['','going left','going right','going at the hoop','fading away'],ARROW=s=>s>0?'→':'←';
+const chainOf=a=>{const c=[];for(let i=a.mvs.length-1,t=S.time;i>=0&&c.length<3&&t-a.mvs[i][2]<CHAIN;i--){t=a.mvs[i][2];c.unshift(a.mvs[i])}return c};
+/* how many of the moves he needs he has just done, in order */
+function gotOf(a,m){const c=chainOf(a).map(q=>q[1]);for(let k=Math.min(c.length,m.length);k>0;k--){let ok=true;for(let i=0;i<k;i++)if(c[c.length-k+i]!==m[i][1])ok=false;if(ok)return k}return 0}
+/* he's about to put the ball in the other hand: a man matching a shot does it the way it was done */
+function hzWant(k,to){const H=HR.H,q=H&&H.spot,a=HR.att;if(!q||!q.m||!q.m.length||k==='hesi')return k;const n=q.m[gotOf(a,q.m)%q.m.length];return n[1]===to&&(n[0]==='inout')===(k==='inout')?n[0]:k}
+function hzMoved(k,s){HR.nm=(HR.nm|0)+1;if(k!=='hesi'&&HR.H&&HR.H.cur===ME&&!HR.att.L){HR.att.mvs.push([k,s,S.time]);if(HR.att.mvs.length>8)HR.att.mvs.shift()}}
+const runOf=p=>{const v=hyp(p.vx,p.vz);if(v<RUNV)return 0;const d=hoopD(p)||1,hx=(HX-p.x)/d,hz=(HZ-p.z)/d,la=(p.vx*-hz+p.vz*hx)/v,fo=(p.vx*hx+p.vz*hz)/v;return Math.abs(la)>Math.abs(fo)?la>0?2:1:fo>0?3:4};
+const runDir=q=>{const d=hyp(HX-q.x,HZ-q.z)||1,hx=(HX-q.x)/d,hz=(HZ-q.z)/d;return[[0,0],[hz,-hx],[-hz,hx],[hx,hz],[-hx,-hz]][q.r||0]};
+const runOk=(p,q)=>{if(!q.r)return true;const v=hyp(p.vx,p.vz),[x,z]=runDir(q);return v>RUNV*.7&&(p.vx*x+p.vz*z)/v>.55};
 /* H: id, rev, by (who wrote it), ps [[peer,name,letters,left]], set (setter), cur (shooting now), todo (still to match), spot {x,z,k}, any (someone missed), over (winner or -1), last (what just happened) */
 const inH=(H,i)=>H.ps[i][2]<WORD.length&&!H.ps[i][3];
 const nextIn=(H,i)=>{const n=H.ps.length;for(let k=1;k<=n;k++)if(inH(H,(i+k)%n))return(i+k)%n;return i};
@@ -2596,7 +2611,7 @@ function okH(h){
   const ix=v=>Number.isInteger(v)&&v>=0&&v<h.ps.length;
   return!!h&&typeof h==='object'&&typeof h.id==='string'&&h.id.length<20&&Number.isInteger(h.rev)&&Array.isArray(h.ps)&&h.ps.length>1&&h.ps.length<=HZMAX&&
     h.ps.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&typeof p[1]==='string'&&Number.isInteger(p[2])&&p[2]>=0&&p[2]<=WORD.length)&&ix(h.set)&&ix(h.cur)&&ix(h.by)&&
-    (h.over===-1||ix(h.over))&&Array.isArray(h.todo)&&h.todo.every(ix)&&(h.spot===null||isN(h.spot.x)&&isN(h.spot.z)&&!!METER[h.spot.k])&&(h.last===null||typeof h.last==='object'&&ix(h.last.i))}
+    (h.over===-1||ix(h.over))&&Array.isArray(h.todo)&&h.todo.every(ix)&&(h.spot===null||isN(h.spot.x)&&isN(h.spot.z)&&!!METER[h.spot.k]&&Array.isArray(h.spot.m)&&h.spot.m.length<4&&h.spot.m.every(q=>Array.isArray(q)&&!!MOVES[q[0]]&&(q[1]===1||q[1]===-1))&&RUNS[h.spot.r]!==undefined)&&(h.last===null||typeof h.last==='object'&&ix(h.last.i))}
 /* the rules. made: true, false, null (shooter left), undefined (only tidy up after people who left) */
 function hzRules(H,made,spot,gone=[]){
   const h=JSON.parse(JSON.stringify(H)),i=h.cur;h.rev++;h.by=ME;
@@ -2620,7 +2635,7 @@ function hzStart(h,me){
 function hzStop(){const lv=S.level;HR.quit.add(HR.H.id);HR.on=false;HR.H=S.hz=null;ME=0;resetAll((Math.random()*2**31)|0);S.level=lv;if(N.room)N.room.presence({h:null,q:null}).catch(()=>{})}
 /* a new state of the game: hand the ball to whoever shoots next */
 function hzTake(h){
-  HR.H=S.hz=h;HR.turnT=0;HR.sent=0;HR.att={L:null,res:null,wait:0,fl:0,floor:false,ready:false,spot:null};S.shot=null;
+  HR.H=S.hz=h;HR.turnT=0;HR.sent=0;HR.att={L:null,res:null,wait:0,fl:0,floor:false,ready:false,spot:null,mvs:[]};S.shot=null;
   h.ps.forEach((q,i)=>{const p=S.p[i];p.gh=q[2]>=WORD.length;p.off=!!q[3];p.fly=false});
   if(h.over>=0){S.over=true;S.winner=h.over;S.phase='over';S.pt=0;S.b.state='loose';S.b.holder=-1;ev('over')}
   else{const b=S.b,p=S.p[h.cur],d=hyp(b.x-p.x,b.z-p.z);give(h.cur,'dribble');b.bt=clamp(d/9,.3,.9);b.arc=true;HR.want='';if(h.cur===ME)ev('bell')}
@@ -2633,12 +2648,14 @@ const hzKey=k=>({step:'F',float:'T'}[k]||'R'),hzNeed=k=>'Hold '+hzKey(k)+', let 
 function hzShoot(c){
   const H=HR.H,p=S.p[ME],b=S.b,a=HR.att;if(H.over>=0||H.cur!==ME||S.shot||a.L||a.res!==null||b.holder!==ME)return;if(b.blend>0||p.y>0){HR.want=c;return}   // the ball is still on its way: remember it, as long as the key is down
   let k=c==='F'?'step':c==='T'?'float':rimKind(p);
-  if(H.spot){if(!a.ready){ev('msg',['Get to the ring',hzNeed(H.spot.k)]);return}if(c!==hzKey(H.spot.k)){ev('msg',['Same shot!',hzNeed(H.spot.k)]);return}k=H.spot.k}
+  if(H.spot){if(!a.ready){ev('msg',['Get to the ring',hzNeed(H.spot.k)]);return}if(c!==hzKey(H.spot.k)){ev('msg',['Same shot!',hzNeed(H.spot.k)]);return}
+    const q=H.spot,n=gotOf(a,q.m);if(n<q.m.length){ev('msg',['Do the moves first',q.m.map(v=>ARROW(v[1])).join('  ')+'  then shoot']);return}
+    if(!runOk(p,q)){ev('msg',['On the move!','Shoot it '+RUNS[q.r]]);return}k=q.k}
   else if(k==='float'&&isThree(p)){ev('msg',['Get closer','Floaters are from inside the arc']);return}
-  const hop=k==='step'?T.stepHop:k==='float'?T.floatHop:0;b.mv=b.mq=b.rb=0;p.pv=0;a.spot={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100,k};
+  const hop=k==='step'?T.stepHop:k==='float'?T.floatHop:0;b.mv=b.mq=b.rb=0;p.pv=0;a.spot={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100,k,m:chainOf(a).map(q=>[q[0],q[1]]),r:DRIVE[k]||k==='step'?0:runOf(p)};a.mvs=[];
   S.shot={i:ME,kind:k,t:0,pts:isThree(H.spot||p)?2:1,res:null,rt:0,hop,up:false,cpuAt:9};S.grade=null;if(DRIVE[k])planDrive(S.shot,p,null);if(hop||DRIVE[k])ev('step');
   if(k==='step')planStep(S.shot,p);
-  if(H.spot&&!hop&&!DRIVE[k]){p.vx=(H.spot.x-p.x)*3;p.vz=(H.spot.z-p.z)*3}                          // last half step onto the exact spot
+  if(H.spot&&!H.spot.r&&!hop&&!DRIVE[k]){p.vx=(H.spot.x-p.x)*3;p.vz=(H.spot.z-p.z)*3}                          // last half step onto the exact spot
   hzGather();b.mode='prep'}
 function hzGather(){const b=S.b;b.gx=b.x;b.gy=b.y;b.gz=b.z;b.blend=1;b.bt=.24;b.arc=false}
 function hzAct(c){
@@ -2652,7 +2669,7 @@ function hzStep(dt){
   // your own player
   me.ix=me.iz=0;me.sp=false;
   if(H.over<0)keysToMove(me);                                                                  // always yours to move; the ring on the floor says where the shot has to come from
-  if(mine&&H.spot&&!a.spot&&!S.shot)a.ready=hyp(me.x-H.spot.x,me.z-H.spot.z)<RING;
+  if(mine&&H.spot&&!a.spot&&!S.shot)a.ready=hyp(me.x-H.spot.x,me.z-H.spot.z)<(H.spot.r?RINGRUN:RING);
   if(mine&&HR.want&&b.blend<=0){const c=HR.want;HR.want='';if(me.y===0)hzShoot(c);else HR.want=c}
   if(mine&&b.holder===ME&&b.state==='held'&&!S.shot)handle(me,dt);
   if(me.gh)me.y=0;movePlayer(me,dt);if(me.gh)me.y=hzFloat(ME);
@@ -2671,9 +2688,10 @@ function hzStep(dt){
   if(!mine)return;
   if(a.res===null){
     if(a.L){a.fl+=dt;if(b.scored){a.res=true;a.wait=1}else if(a.floor||a.fl>5){a.res=false;a.wait=.5}}
-    else if(!S.shot&&HR.turnT>(H.spot?MATCHTIME:SETTIME)){a.res=false;a.wait=0;ev('whistle')}}
+    else if(!S.shot&&HR.turnT>hzTime(H)){a.res=false;a.wait=0;ev('whistle')}}
   if(a.res!==null&&(a.wait-=dt)<=0)hzCommit(a.res);
 }
+const hzTime=H=>H.spot?MATCHTIME+(H.spot.m.length?5:0):SETTIME;
 const hzFloat=i=>.34+.09*Math.sin(S.time*2.1+i*1.7);
 /* everyone else: glide toward where they last said they were */
 function hzRemote(p,i,dt){
@@ -2689,8 +2707,11 @@ function hzWatch(dt){
     p.follow=L[9]?.35:.55;if(L[9]){if(S.shot===null&&p.dst===undefined)p.dst='tom';if(L[6])p.hang=(DUNKS[p.dst]||DUNKS.tom).hang;ev('rim');if(L[6])ev('slam')}if(L[8]!==9)S.grade={i:H.cur,t:S.time,pos:0,lo:0,hi:1,g:L[8],ct:0};return}
   if(q.s){let s=S.shot;if(!s){hzGather();s=S.shot={i:H.cur,kind:q.s[0],t:q.s[1],rt:q.s[2],hop:q.s[3],res:true,tj:q.s[4],tg:q.s[5],te:q.s[6],sd:q.s[7],ex:0,ez:0,rd:.10};if(q.s[8]){s.sty=q.s[8];s.ts=s.te+.05;const d=hoopD(p)||1;s.ax=p.x;s.az=p.z;s.qx=HX+(p.x-HX)/d*.45;s.qz=HZ+(p.z-HZ)/d*.45}S.grade=null}
     s.t+=dt;if(Math.abs(s.t-q.s[1]-q.age)>.12)s.t=q.s[1]+q.age;b.mode=q.m;if(q.m==='release')s.rt=Math.max(s.rt+dt,q.s[2])}
-  else{S.shot=null;b.mode=q.m==='hold'||q.m==='triple'?q.m:'dribble'}}
-function okQ(q){return q&&['x','y','z','vx','vy','vz','f','r'].every(k=>isN(q[k]))&&(!q.s||Array.isArray(q.s)&&METER[q.s[0]]&&q.s.length===9&&q.s.slice(1,8).every(isN)&&(q.s[8]===0||!!DUNKS[q.s[8]]&&q.s[0]==='dunk'))&&(!q.L||Array.isArray(q.L)&&q.L.length===10&&q.L.every(isN))}
+  else{S.shot=null;b.mode=q.m==='hold'||q.m==='triple'?q.m:'dribble';
+    if(b.mode==='dribble'&&q.v){const[k,me,t,sd,nm]=q.v,id=H.cur+':'+nm;if(b.mv){b.mt+=dt;if(b.mt>=MOVES[b.mv]){b.side=b.sideT=b.mv==='inout'||b.mv==='hesi'?b.ms:b.me;b.sn=undefined;b.ph=.02;b.mlt=S.time;b.mv=0}}
+      else if(k&&HR.seen!==id){HR.seen=id;doMove(p,k,me);b.mt=Math.min(t+q.age,MOVES[k]*.5)}
+      else if(!k&&S.time-b.mlt>.35&&(b.side>=0?1:-1)!==sd)b.sideT=sd,b.side=sd}else b.mv=0}}
+function okQ(q){return q&&(!q.v||Array.isArray(q.v)&&q.v.length===5&&(q.v[0]===0||!!MOVES[q.v[0]])&&q.v.slice(1).every(isN))&&['x','y','z','vx','vy','vz','f','r'].every(k=>isN(q[k]))&&(!q.s||Array.isArray(q.s)&&METER[q.s[0]]&&q.s.length===9&&q.s.slice(1,8).every(isN)&&(q.s[8]===0||!!DUNKS[q.s[8]]&&q.s[0]==='dunk'))&&(!q.L||Array.isArray(q.L)&&q.L.length===10&&q.L.every(isN))}
 function hzRead(dt){
   const by=new Map(N.room.peers().map(p=>[p.peer,p]));let H=HR.H;
   for(const p of by.values()){const h=p.presence.h;if(p.sameTab||!okH(h))continue;
@@ -2704,7 +2725,7 @@ function hzRead(dt){
 function hzSend(now){
   const H=HR.H,p=S.p[ME],mine=H.over<0&&H.cur===ME,wait=mine?40:hyp(p.vx,p.vz)>.05||p.y>0&&!p.gh?66:500;if(now-HR.sent<wait)return;HR.sent=now;
   const r=v=>Math.round(v*1e3)/1e3,q={g:H.id,r:H.rev,x:r(p.x),y:r(p.gh?0:p.y),z:r(p.z),vx:r(p.vx),vy:r(p.vy),vz:r(p.vz),f:r(p.f)};
-  if(mine){const s=S.shot;q.m=S.b.mode;if(p.fly)q.fl=1;if(s)q.s=[s.kind,r(s.t),r(s.rt),s.hop,r(s.tj||0),r(s.tg||0),r(s.te||0),s.sd||1,s.sty||0];if(HR.att.L)q.L=HR.att.L}
+  if(mine){const s=S.shot;q.m=S.b.mode;q.v=[S.b.mv||0,S.b.me||0,r(S.b.mt||0),S.b.side>=0?1:-1,HR.nm|0];if(p.fly)q.fl=1;if(s)q.s=[s.kind,r(s.t),r(s.rt),s.hop,r(s.tj||0),r(s.tg||0),r(s.te||0),s.sd||1,s.sty||0];if(HR.att.L)q.L=HR.att.L}
   N.room.presence({q}).catch(()=>{})}
 function hzFrame(dt,now){if(!N.room)return;hzRead(dt);HR.acc+=dt;let c=0;while(HR.acc>=DT&&c++<24){hzStep(DT);HR.acc-=DT}if(HR.acc>DT*4)HR.acc=0;hzSend(now)}
 </script>
@@ -2774,11 +2795,12 @@ function meter(){
 }
 /* ---------- HORSE on screen ---------- */
 const hname=i=>clean(HR.H.ps[i][1]),JERSEY=['#ffbe14','#cf2338','#1f7ae0','#1ea35a','#8a3fd1','#ff7a1f','#f4f4f0','#17b3b8'];
-const shotName=q=>q.k==='dunk'?'dunk':q.k==='lay'?'layup':q.k==='step'?'step-back':q.k==='float'?'floater':isThree(q)?hoopD(q)>9?'deep three':'three':'jump shot';
+const comboOf=q=>q.m&&q.m.length?q.m.map(v=>ARROW(v[1])).join(' ')+' ':'';
+const shotName=q=>q.r&&!DRIVE[q.k]?'pull-up '+baseName(q)+' '+RUNS[q.r]:baseName(q),baseName=q=>q.k==='dunk'?'dunk':q.k==='lay'?'layup':q.k==='step'?'step-back':q.k==='float'?'floater':isThree(q)?hoopD(q)>9?'deep three':'three':'jump shot';
 HR.tell=h=>{ // what just happened
   const l=h.last;if(!l||h.over>=0)return;const you=l.i===ME,n=hname(l.i),nx=h.cur===ME?'You set':hname(h.cur)+' sets';
   const end=l.end===1?(h.set===ME?'You go again':hname(h.set)+' goes again'):l.end===2?'Everyone made it. '+nx+' the next shot':'';
-  if(l.r==='set')say(you?'You made it!':n+' made it','Everyone else has to match the '+shotName(h.spot),2);
+  if(l.r==='set')say(you?'You made it!':n+' made it','Everyone else has to match: '+comboOf(h.spot)+shotName(h.spot),2.6);
   else if(l.r==='pass')say(you?'You missed':n+' missed',nx+' the next shot',2);
   else if(l.r==='hit')say(you?'You matched it!':n+' matched it',end,1.8);
   else if(l.r==='left')say(n+' left',end,1.8);
@@ -2791,9 +2813,11 @@ function hhud(dt){
       d.className=H.over<0&&i===H.cur?'now':inH(H,i)?'':'out';d.append(c,n,b);hb.append(d);t.textContent=hname(i);t.className=S.p[i].gh?'g':'';t.hidden=S.p[i].off;tg.append(t)})}
   const tags=$('tags').children,M=lastVP;if(M)S.p.forEach((o,i)=>{if(o.off)return;const Y=o.y+2.02*tall(o),w=M[3]*o.x+M[7]*Y+M[11]*o.z+M[15],t=tags[i];if(w<=.3){t.style.opacity=0;return}t.style.opacity='';
     t.style.transform=`translate(${((M[0]*o.x+M[4]*Y+M[8]*o.z+M[12])/w*.5+.5)*innerWidth}px,${(.5-(M[1]*o.x+M[5]*Y+M[9]*o.z+M[13])/w*.5)*innerHeight}px) translate(-50%,-100%)`});
-  const left=Math.max(0,Math.ceil((H.spot?MATCHTIME:SETTIME)-HR.turnT)),busy=S.shot||a.L||a.res!==null;
-  const note=H.over>=0?'':mine?(busy?'':H.spot?(a.ready?'Match the '+shotName(H.spot)+': '+hzNeed(H.spot.k).toLowerCase().replace(/\b[rft]\b/,k=>k.toUpperCase())+' ('+left+')':'Your turn: dribble to the glowing ring and match the '+shotName(H.spot)+' ('+left+')'):'Your turn: make any shot, from anywhere ('+left+')'):H.spot?hname(H.cur)+' has to match the '+shotName(H.spot):hname(H.cur)+' is picking a shot';
-  show('note',!!note);if(note)put('note',note);$('note').style.top='18px';
+  const left=Math.max(0,Math.ceil(hzTime(H)-HR.turnT)),busy=S.shot||a.L||a.res!==null;
+  const q=H.over<0?H.spot:null,own=q?q.m:chainOf(a),got=q?mine?gotOf(a,q.m):0:own.length,ok=q&&mine&&a.ready&&got>=q.m.length&&runOk(p,q),run=q?q.r:mine&&!busy?runOf(p):0;
+  const note=H.over>=0?'':mine?(busy?'':q?(ok?'Now! '+hzNeed(q.k):!a.ready?'Get to the ring: '+shotName(q):got<q.m.length?'Do the moves, then the '+shotName(q):'Shoot it '+RUNS[q.r])+' ('+left+')':'Your turn: any shot. Moves count ('+left+')'):q?hname(H.cur)+' has to match the '+shotName(q):hname(H.cur)+' is picking a shot';
+  {const ck=busy||H.over>=0||!q&&!mine?'':JSON.stringify([own.map(v=>v[1]),got,run,q?q.k:0,ok,q&&mine?runOk(p,q):0,mine]);if(last.ck!==ck){last.ck=ck;const c=$('combo');c.textContent='';if(ck&&(own.length||run||q)){const add=(t,on)=>{const e=document.createElement('span');e.textContent=t;if(on)e.className='on';c.append(e)};own.forEach((v,i)=>add(ARROW(v[1]),mine&&i<got));if(run)add(RUNS[run],mine&&(!q||runOk(p,q)));if(q)add(hzKey(q.k)+' '+(q.k==='step'?'step-back':q.k==='float'?'floater':q.k==='dunk'?'dunk':q.k==='lay'?'layup':'shoot'),ok)}c.hidden=!c.childNodes.length}}
+  show('note',!!note);if(note)put('note',note);{const y=innerWidth<1180?128:18;$('note').style.top=y+'px';$('combo').style.top=y+43+'px'}
   $('legs').firstElementChild.style.transform=`scaleX(${p.st})`;$('legs').className=p.st<.12||p.wait>T.regenDelay?'t':'';$('legs').style.backgroundImage='';
   show('wait',H.over<0&&!mine&&HR.gone[H.cur]>1.5);put('wait','Waiting for '+hname(H.cur)+'…');
   put('keys',mine?(H.spot?hzNeed(H.spot.k):'Hold R shoot   ·   Hold F step back   ·   Hold T floater   ·   Near the rim: R layup, Shift + R dunk'):p.gh?'You’re a ghost: float around with WASD':'WASD + Q E move   ·   Shift sprint   ·   Space jump');
@@ -2807,6 +2831,7 @@ function teamTags(){
     t.style.transform=`translate(${((M[0]*o.x+M[4]*Y+M[8]*o.z+M[12])/w*.5+.5)*innerWidth}px,${(.5-(M[1]*o.x+M[5]*Y+M[9]*o.z+M[13])/w*.5)*innerHeight}px) translate(-50%,-100%)`})}
 function hud(dt){
   if(msgT>0&&(msgT-=dt)<=0)$('msg').style.opacity=0;
+  if(last.ck){last.ck='';$('combo').hidden=true}
   if(!started)return;const b=S.b,s=S.shot,MT0=tm(ME),OP=1-MT0,f=S.fight,big=teams();
   meter();
   put('s0',''+S.score[MT0]);put('s1',''+S.score[OP]);put('n0',big?TEAM[MT0]:'You');put('n1',big?TEAM[OP]:oname());$('cl').style.visibility=big?'hidden':'';if(big)teamTags();
