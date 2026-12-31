@@ -23,3 +23,6 @@ All of these are real recordings released as CC0 1.0 (public domain), trimmed, l
 - Net: "Basketball Net Swish Sound" by Hann90, https://freesound.org/s/518048/ and "Basketball Swish" by vhschool2019, https://freesound.org/s/716930/
 - Chain rattle: "80 CC0 RPG SFX" by rubberduck on OpenGameArt; crowd, applause, slap, bell and floor thud: CC0 recordings from OpenGameArt, as collected in https://github.com/ChrisWu132/game-sfx
 - Catches, punches, body bumps, shoes and cloth: Kenney "Impact Sounds" and "RPG Audio", https://kenney.nl
+
+Fonts: Barlow Condensed (The Barlow Project Authors) and Sedgwick Ave Display (The Sedgwick Ave Project Authors), both under the SIL Open Font License 1.1. See FONT-LICENSES.txt.
+The players’ names, stories and photos (who.webp) were made for this game.
